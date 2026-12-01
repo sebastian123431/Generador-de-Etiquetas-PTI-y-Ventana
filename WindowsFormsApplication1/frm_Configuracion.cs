@@ -23,6 +23,7 @@ namespace WindowsFormsApplication1
 		public frm_Configuracion()
 		{
 			InitializeComponent();
+			this.Icon = MarcaAplicacion.Icono;
 			CargarConfiguracion();
 		}
 
@@ -159,10 +160,44 @@ namespace WindowsFormsApplication1
 
 		private void CargarConfiguracion()
 		{
-			DatabaseManager db = DatabaseManager.Instance;
-			txt_servidor.Text = db.GetConfigValue("servidor", "localhost");
-			txt_puerto.Text = db.GetConfigValue("puerto", "8000");
-			chk_auto_conectar.Checked = db.GetConfigValue("auto_conectar", "false") == "true";
+            // Lee directamente de la base de datos SQLite para evitar dependencias si DatabaseManager
+			// presenta problemas de compilación temporalmente.
+			var sincronizacion = HttpSyncClient.Instance;
+			if (sincronizacion.InstalacionPublica.HasValue)
+			{
+				var destino = new Uri(sincronizacion.UrlNotificaciones);
+				txt_servidor.Text = destino.Host;
+				txt_puerto.Text = destino.Port.ToString();
+				txt_servidor.ReadOnly = true;
+				txt_puerto.ReadOnly = true;
+				lbl_estado.Text = "Conexión pública por HTTPS.";
+			}
+			else
+			{
+				txt_servidor.Text = HttpSyncClient.ServidorDjango;
+				txt_puerto.Text = HttpSyncClient.PuertoDjango;
+			}
+			chk_auto_conectar.Checked = ReadConfigValueLocal("auto_conectar", "false") == "true";
+		}
+
+		private string ReadConfigValueLocal(string clave, string defaultValue = "")
+		{
+			try
+			{
+				var dbPath = DatabaseManager.GetStableDbPath();
+				if (!System.IO.File.Exists(dbPath)) return defaultValue;
+				using (var conn = new System.Data.SQLite.SQLiteConnection($"Data Source={dbPath};Version=3;"))
+				{
+					conn.Open();
+					using (var cmd = new System.Data.SQLite.SQLiteCommand("SELECT valor FROM ConfiguracionSync WHERE clave = @clave LIMIT 1", conn))
+					{
+						cmd.Parameters.AddWithValue("@clave", clave ?? "");
+						var o = cmd.ExecuteScalar();
+						return o?.ToString() ?? defaultValue;
+					}
+				}
+			}
+			catch { return defaultValue; }
 		}
 
 		private async void btn_probar_Click(object sender, EventArgs e)
@@ -173,8 +208,11 @@ namespace WindowsFormsApplication1
 
 			try
 			{
-				string url = $"ws://{txt_servidor.Text.Trim()}:{txt_puerto.Text.Trim()}/ws/catalogo/notificacion/";
-				bool connected = await WebSocketClient.Instance.ConnectAsync(url);
+				var sincronizacion = HttpSyncClient.Instance;
+				string url = sincronizacion.InstalacionPublica.HasValue
+					? sincronizacion.UrlNotificaciones
+					: $"{(HttpSyncClient.EsquemaDjango == "https" ? "wss" : "ws")}://{txt_servidor.Text.Trim()}:{txt_puerto.Text.Trim()}/ws/catalogo/notificacion/";
+				bool connected = await WebSocketClient.Instance.ConnectAsync(url, sincronizacion.TokenPublico);
 
 				if (connected)
 				{
@@ -218,8 +256,11 @@ namespace WindowsFormsApplication1
 			}
 
 			DatabaseManager db = DatabaseManager.Instance;
-			db.SetConfigValue("servidor", txt_servidor.Text.Trim());
-			db.SetConfigValue("puerto", txt_puerto.Text.Trim());
+			if (!HttpSyncClient.Instance.InstalacionPublica.HasValue)
+			{
+				db.SetConfigValue("servidor", txt_servidor.Text.Trim());
+				db.SetConfigValue("puerto", txt_puerto.Text.Trim());
+			}
 			db.SetConfigValue("auto_conectar", chk_auto_conectar.Checked ? "true" : "false");
 
 			MessageBox.Show("Configuración guardada correctamente", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);

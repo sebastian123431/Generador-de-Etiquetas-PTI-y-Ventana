@@ -1,5 +1,19 @@
+using System;
+using System.Windows.Forms;
+
 namespace WindowsFormsApplication1.Data
 {
+    internal static class SeleccionCatalogo
+    {
+        internal static void Recargar(bool conservar, ComboBox control, Action cargar)
+        {
+            object anterior = conservar ? control.SelectedValue : null;
+            cargar();
+            if (anterior != null && control.DataSource != null)
+                control.SelectedValue = anterior;
+        }
+    }
+
     public class Item
     {
         public string Name { get; set; }
@@ -39,4 +53,16 @@ namespace WindowsFormsApplication1.Data
             return Name;
         }
     }
+
+    public sealed class VariedadImprimeItem : Item
+    {
+        public string Codigo { get; }
+        public string Opcion => (Codigo + " " + Dato).Trim();
+
+        public VariedadImprimeItem(string dato, int id, string codigo) : base(dato, id)
+        {
+            Codigo = codigo;
+        }
+    }
+
 }

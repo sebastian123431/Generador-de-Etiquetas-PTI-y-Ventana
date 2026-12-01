@@ -70,8 +70,6 @@
             this.label2 = new System.Windows.Forms.Label();
             this.label5 = new System.Windows.Forms.Label();
             this.cmb_gtin = new System.Windows.Forms.ComboBox();
-            this.btn_guardar = new System.Windows.Forms.Button();
-            this.sfd = new System.Windows.Forms.SaveFileDialog();
             this.button7 = new System.Windows.Forms.Button();
             this.label3 = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.pb_etiqueta)).BeginInit();
@@ -112,6 +110,7 @@
             this.txt_date.Size = new System.Drawing.Size(1, 1);
             this.txt_date.TabIndex = 6;
             this.txt_date.Visible = false;
+            this.txt_date.TextChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // lbl_codigo1
             // 
@@ -162,7 +161,7 @@
             this.pb_etiqueta.Name = "pb_etiqueta";
             this.pb_etiqueta.Padding = new System.Windows.Forms.Padding(2);
             this.pb_etiqueta.Size = new System.Drawing.Size(772, 528);
-            this.pb_etiqueta.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
+            this.pb_etiqueta.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pb_etiqueta.TabIndex = 19;
             this.pb_etiqueta.TabStop = false;
             // 
@@ -329,9 +328,6 @@
             this.cmb_cat1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.cmb_cat1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cmb_cat1.FormattingEnabled = true;
-            this.cmb_cat1.Items.AddRange(new object[] {
-            "Normal",
-            "Europa"});
             this.cmb_cat1.Location = new System.Drawing.Point(99, 90);
             this.cmb_cat1.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_cat1.Name = "cmb_cat1";
@@ -387,7 +383,7 @@
             this.cmb_calibre.Name = "cmb_calibre";
             this.cmb_calibre.Size = new System.Drawing.Size(160, 28);
             this.cmb_calibre.TabIndex = 47;
-            this.cmb_calibre.SelectedIndexChanged += new System.EventHandler(this.cmb_calibre_SelectedIndexChanged);
+            this.cmb_calibre.SelectedIndexChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // label6
             // 
@@ -466,32 +462,6 @@
             this.cmb_packing.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.cmb_packing.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cmb_packing.FormattingEnabled = true;
-            this.cmb_packing.Items.AddRange(new object[] {
-            "120 P. Viña del Cerro                             107131",
-            "122 P. Nantoco                                    107130",
-            "123 P. Las Compuertas                             107132",
-            "124 P. Las Terrazas                               107133",
-            "126 P. Huancara                                   107134",
-            "127 P. Maitencillo                                107135",
-            "128 P. Huancara Terreno                           176837",
-            "129 P. Maitencillo Terreno                        176838",
-            "130 P. Santa Bernardita Terreno                   176839",
-            "131 P. Santa Adriana Terreno                      176840",
-            "132 P. La Compañia Terreno                        176841",
-            "133 P. Las Pintadas Terreno                       176842",
-            "134 P. Viña del Cerro I Terreno                   176855",
-            "135 P. Viña del Cerro II Terreno                  176856",
-            "136 P. Buenos Aires Terreno                       176857",
-            "137 P. Hornitos Terreno                           176858",
-            "138 P. Parcela 15 Terreno                         176861",
-            "139 P. Santa Laura Terreno                        176862",
-            "140 P. Las Compuertas Terreno                     176863",
-            "141 P. El Chile Terreno                           176864",
-            "142 P. La Ballena Terreno                         176865",
-            "143 P. Las Terrazas Terreno                       176867",
-            "144 P. Las Lomas Terreno                          176868",
-            "146 P. Los Pimientos Terreno                      3101432",
-            "147 P. Diaguitas                                  117471"});
             this.cmb_packing.Location = new System.Drawing.Point(99, 57);
             this.cmb_packing.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_packing.Name = "cmb_packing";
@@ -509,7 +479,7 @@
             this.txt_fecha_agricola.Name = "txt_fecha_agricola";
             this.txt_fecha_agricola.Size = new System.Drawing.Size(56, 27);
             this.txt_fecha_agricola.TabIndex = 11;
-            this.txt_fecha_agricola.TextChanged += new System.EventHandler(this.txt_fecha_agricola_TextChanged);
+            this.txt_fecha_agricola.TextChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // label15
             // 
@@ -533,7 +503,7 @@
             this.txt_linea.Name = "txt_linea";
             this.txt_linea.Size = new System.Drawing.Size(56, 27);
             this.txt_linea.TabIndex = 12;
-            this.txt_linea.TextChanged += new System.EventHandler(this.txt_linea_TextChanged);
+            this.txt_linea.TextChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // label14
             // 
@@ -558,7 +528,7 @@
             this.cmb_tipo_embalaje.Name = "cmb_tipo_embalaje";
             this.cmb_tipo_embalaje.Size = new System.Drawing.Size(160, 28);
             this.cmb_tipo_embalaje.TabIndex = 7;
-            this.cmb_tipo_embalaje.SelectedIndexChanged += new System.EventHandler(this.cmb_tipo_embalaje_SelectedIndexChanged);
+            this.cmb_tipo_embalaje.SelectedIndexChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // cmb_titulo2
             // 
@@ -566,18 +536,12 @@
             this.cmb_titulo2.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.cmb_titulo2.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cmb_titulo2.FormattingEnabled = true;
-            this.cmb_titulo2.Items.AddRange(new object[] {
-            "18 lb - 8,2 kg",
-            "20 lb - 9,1 kg",
-            "16 lb - 7,3 kg",
-            "4,5 kg",
-            "5 kg"});
             this.cmb_titulo2.Location = new System.Drawing.Point(99, 23);
             this.cmb_titulo2.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_titulo2.Name = "cmb_titulo2";
             this.cmb_titulo2.Size = new System.Drawing.Size(236, 28);
             this.cmb_titulo2.TabIndex = 2;
-            this.cmb_titulo2.SelectedIndexChanged += new System.EventHandler(this.cmb_titulo2_SelectedIndexChanged);
+            this.cmb_titulo2.SelectedIndexChanged += new System.EventHandler(this.DatosEtiquetaPtiCambiados);
             // 
             // cmb_titulo1
             // 
@@ -586,11 +550,6 @@
             this.cmb_titulo1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.cmb_titulo1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cmb_titulo1.FormattingEnabled = true;
-            this.cmb_titulo1.Items.AddRange(new object[] {
-            "Table Grapes, Black Seedless",
-            "Table Grapes, Green Seedless",
-            "Table Grapes, Red Seedless",
-            "Table Grapes, Red Seeded"});
             this.cmb_titulo1.Location = new System.Drawing.Point(444, 156);
             this.cmb_titulo1.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_titulo1.Name = "cmb_titulo1";
@@ -660,31 +619,6 @@
             this.cmb_gtin.TabIndex = 5;
             this.cmb_gtin.SelectedIndexChanged += new System.EventHandler(this.cmb_gtin_SelectedIndexChanged);
             // 
-            // btn_guardar
-            // 
-            this.btn_guardar.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(76)))), ((int)(((byte)(175)))), ((int)(((byte)(80)))));
-            this.btn_guardar.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btn_guardar.FlatAppearance.BorderSize = 0;
-            this.btn_guardar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btn_guardar.Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.btn_guardar.ForeColor = System.Drawing.Color.White;
-            this.btn_guardar.Location = new System.Drawing.Point(930, 478);
-            this.btn_guardar.Margin = new System.Windows.Forms.Padding(6);
-            this.btn_guardar.Name = "btn_guardar";
-            this.btn_guardar.Padding = new System.Windows.Forms.Padding(8);
-            this.btn_guardar.Size = new System.Drawing.Size(160, 60);
-            this.btn_guardar.TabIndex = 28;
-            this.btn_guardar.Text = "💾 Guardar";
-            this.btn_guardar.UseVisualStyleBackColor = false;
-            this.btn_guardar.Click += new System.EventHandler(this.btn_guardar_Click);
-            this.btn_guardar.MouseEnter += new System.EventHandler(this.ButtonSave_MouseEnter);
-            this.btn_guardar.MouseLeave += new System.EventHandler(this.ButtonSave_MouseLeave);
-            // 
-            // sfd
-            // 
-            this.sfd.Filter = "JPG files (*.jpg)|*.jpg";
-            this.sfd.Title = "Guardar Etiqueta";
-            // 
             // button7
             // 
             this.button7.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(51)))), ((int)(((byte)(102)))));
@@ -724,7 +658,6 @@
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(240)))), ((int)(((byte)(240)))));
             this.ClientSize = new System.Drawing.Size(1113, 848);
             this.Controls.Add(this.button7);
-            this.Controls.Add(this.btn_guardar);
             this.Controls.Add(this.label3);
             this.Controls.Add(this.groupBox1);
             this.Controls.Add(this.label4);
@@ -862,25 +795,6 @@
 		private global::System.Windows.Forms.GroupBox groupBox1;
 
 		/// <summary>
-		/// Button btn_guardar - Botón "💾 Guardar"
-		/// Tamaño: 160x60 píxeles
-		/// BackColor: Verde (76,175,80)
-		/// ForeColor: Blanco
-		/// Fuente: Segoe UI 11pt Bold
-		/// Acción: Abre diálogo para guardar imagen como archivo JPEG
-		/// Eventos: MouseEnter/MouseLeave para efecto hover (verde más oscuro)
-		/// </summary>
-		private global::System.Windows.Forms.Button btn_guardar;
-
-		/// <summary>
-		/// SaveFileDialog sfd - Diálogo de guardar archivo
-		/// Filter: "JPG files (*.jpg)|*.jpg"
-		/// Title: "Guardar Etiqueta"
-		/// Usado por btn_guardar para seleccionar ubicación de guardado
-		/// </summary>
-		private global::System.Windows.Forms.SaveFileDialog sfd;
-
-		/// <summary>
 		/// ComboBox cmb_gtin - Selector de código GTIN del producto
 		/// Tamaño: 199x31 píxeles
 		/// DropDownStyle: DropDownList (solo selección, no edición)
@@ -902,7 +816,7 @@
 		///   - "16 lb - 7,3 kg"
 		///   - "4,5 kg"
 		///   - "5 kg"
-		/// Dispara evento: cmb_titulo2_SelectedIndexChanged
+		/// Dispara evento: DatosEtiquetaPtiCambiados
 		/// </summary>
 		private global::System.Windows.Forms.ComboBox cmb_titulo2;
 
@@ -957,7 +871,7 @@
 		/// Contenido: Se llena con LlenaEmbalaje() según modo (peso fijo/variable)
 		/// Peso variable: BP, BSU, BZU, PP, SL (28+ opciones)
 		/// Peso fijo: CL15, CL27, CL29, CL38*, PG15 (13 opciones)
-		/// Dispara evento: cmb_tipo_embalaje_SelectedIndexChanged
+		/// Dispara evento: DatosEtiquetaPtiCambiados
 		/// </summary>
 		private global::System.Windows.Forms.ComboBox cmb_tipo_embalaje;
 
@@ -975,11 +889,11 @@
 		/// BorderStyle: FixedSingle
 		/// Fuente: Segoe UI 9pt
 		/// MaxLength: 4 caracteres
-		/// Formato esperado: MMDD (ej: "0115" = 15 de Nov)
+		/// Formato esperado: período de temporada (01–07) y día (ej: "0115" = 15 de Nov)
 		/// Conversiones:
-		///   - Busca_Fecha_PTI() → "MMM DD" (ej: "Nov 15")
-		///   - Busca_Fecha_YYMMDD() → "YYMMDD" (ej: "251115")
-		/// Dispara evento: txt_fecha_agricola_TextChanged
+		///   - Fecha impresa → "MMM DD" (ej: "Nov 15")
+		///   - Fecha en barras → "YYMMDD" (ej: "251115")
+		/// Dispara evento: DatosEtiquetaPtiCambiados
 		/// </summary>
 		private global::System.Windows.Forms.TextBox txt_fecha_agricola;
 
@@ -999,7 +913,7 @@
 		/// MaxLength: 2 caracteres (alfanumérico)
 		/// Ejemplo: "L1", "A2", "01"
 		/// Se concatena con el lote en la etiqueta
-		/// Dispara evento: txt_linea_TextChanged
+		/// Dispara evento: DatosEtiquetaPtiCambiados
 		/// </summary>
 		private global::System.Windows.Forms.TextBox txt_linea;
 
@@ -1024,13 +938,7 @@
 		/// Tamaño: 233x28 píxeles
 		/// DropDownStyle: DropDownList
 		/// Fuente: Segoe UI 9pt
-		/// Contenido: 25 opciones fijas de plantas de empaque
-		/// Formato: "### Nombre Planta    ######## CSP"
-		/// Ejemplos:
-		///   - "120 P. Viña del Cerro                             107131"
-		///   - "126 P. Huancara                                   107134"
-		///   - "146 P. Los Pimientos Terreno                      3101432"
-		/// Determina provincia (Elqui/Copiapó) según código 126-147
+		/// Contenido: sector y nombre del packing cargados desde SQLite.
 		/// Dispara evento: cmb_packing_SelectedIndexChanged
 		/// </summary>
 		private global::System.Windows.Forms.ComboBox cmb_packing;
@@ -1062,7 +970,7 @@
 		/// Calibres estándar: XXJ, XJ, J, D, V, A, R, T, XXL, XL, L, M
 		/// Calibres dobles: JJ, DD, VV, AA, RR
 		/// Usado en etiquetas SAG para indicar tamaño
-		/// Dispara evento: cmb_calibre_SelectedIndexChanged
+		/// Dispara evento: DatosEtiquetaPtiCambiados
 		/// </summary>
 		private global::System.Windows.Forms.ComboBox cmb_calibre;
 
@@ -1102,7 +1010,7 @@
 		/// Tamaño: 281x28 píxeles
 		/// DropDownStyle: DropDownList
 		/// Fuente: Segoe UI 9pt
-		/// Contenido: Se llena con Llena_Productor() desde Catrastro.xml
+		/// Contenido: Se carga desde el cat?logo SQLite
 		/// Formato: "######  Nombre Productor"
 		/// Ejemplos: "106957 HUANCARA", "87197 LA COMPAÑÍA"
 		/// Al cambiar, recarga variedades disponibles

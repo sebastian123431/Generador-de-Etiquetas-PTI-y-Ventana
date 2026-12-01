@@ -10,11 +10,10 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>WindowsFormsApplication1</RootNamespace>
     <AssemblyName>Generador de Etiquetas PTI y Ventana</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <IsWebBootstrapper>false</IsWebBootstrapper>
-    <ApplicationIcon>
-    </ApplicationIcon>
+    <ApplicationIcon>Properties\logo-pti.ico</ApplicationIcon>
     <FileUpgradeFlags>
     </FileUpgradeFlags>
     <UpgradeBackupLocation>
@@ -75,6 +74,7 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Data.SQLite, Version=1.0.118.0, Culture=neutral, PublicKeyToken=db937bc2d44ff139, processorArchitecture=MSIL">
@@ -87,7 +87,7 @@
       <HintPath>packages\System.Data.SQLite.EF6.1.0.118.0\lib\net46\System.Data.SQLite.EF6.dll</HintPath>
     </Reference>
     <Reference Include="MySql.Data, Version=8.0.33.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d, processorArchitecture=MSIL">
-      <HintPath>packages\MySql.Data.8.0.33\lib\net48\MySql.Data.dll</HintPath>
+      <HintPath>packages\MySql.Data.8.0.33\lib\net462\MySql.Data.dll</HintPath>
     </Reference>
   </ItemGroup>
   <ItemGroup>
@@ -101,10 +101,18 @@
     <Compile Include="LabelKit_PLU_2022\BarcodeGenerator_PLU.cs" />
     <Compile Include="LabelKit_PLU_8045\BarcodeGenerator_PLU.cs" />
     <Compile Include="WindowsFormsApplication1\Data\DatabaseManager.cs" />
+    <!-- DatabaseManagerExtensions moved into DatabaseManager.cs and removed -->
+    <Compile Include="WindowsFormsApplication1\Data\CryptoSyncHelper.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\FixedTransportConfiguration.cs" />
     <Compile Include="WindowsFormsApplication1\Data\HttpSyncClient.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\PaginaMensajesCatalogo.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\SeguimientoActualizacionesEtiquetas.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\RegistroGeneraciones.cs" />
     <Compile Include="WindowsFormsApplication1\Data\JsonMini.cs" />
     <Compile Include="WindowsFormsApplication1\Data\WebSocketClient.cs" />
     <Compile Include="WindowsFormsApplication1\Data\Item.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\LabelDrawingHelper.cs" />
+    <Compile Include="WindowsFormsApplication1\Data\FechaAgricola.cs" />
     <Compile Include="WindowsFormsApplication1\frm_Configuracion.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -142,7 +150,10 @@
     <Compile Include="WindowsFormsApplication1\TestSincronizacion.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="WindowsFormsApplication1\MarcaAplicacion.cs" />
+    <Compile Include="WindowsFormsApplication1\HistorialCatalogo.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="PtiCliHandler.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -179,7 +190,13 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="ClassDiagram1.cd" />
+    <EmbeddedResource Include="Properties\logo-pti.ico">
+      <LogicalName>WindowsFormsApplication1.logo-pti.ico</LogicalName>
+    </EmbeddedResource>
     <None Include="packages.config" />
+    <None Include="Iniciar-WinFormsWeb.ps1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.118.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets" Condition="Exists('packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.118.0\build\net46\Stub.System.Data.SQLite.Core.NetFramework.targets')" />

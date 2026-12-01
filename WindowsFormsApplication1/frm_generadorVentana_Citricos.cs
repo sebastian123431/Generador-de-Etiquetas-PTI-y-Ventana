@@ -1,13 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Printing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 using WindowsFormsApplication1.Data; // Asegurar que el tipo Item esté disponible
 
 namespace WindowsFormsApplication1
@@ -19,14 +21,133 @@ namespace WindowsFormsApplication1
 	/// </summary>
 	public partial class frm_generadorVentana_Citricos : Form
 	{
+		private readonly SeguimientoActualizacionesEtiquetas _seguimiento;
+		// ==========================
+		// SYNC AUTOMÁTICO (API -> SQLite)
+		// ==========================
+		private bool _syncInProgress = false;
+		private bool _syncTried = false;
+
+		private async Task EnsureCatalogosAsync()
+		{
+			if (_syncInProgress || _syncTried || HttpSyncClient.Instance.TieneCatalogoLocal) return;
+			_syncInProgress = true;
+
+			try
+			{
+				var db = DatabaseManager.Instance;
+
+				// Si ya hay data de cítricos cacheada, no sincronizamos de nuevo al abrir la vista
+				if (db.GetVariedadesCitricoItems().Count > 0 && db.GetTiposEmbalajeCitricoItems().Count > 0)
+				{
+					_syncTried = true;
+					return;
+				}
+
+				var http = HttpSyncClient.Instance;
+
+				// URL solo para diagnóstico
+				string testUrl = $"{HttpSyncClient.EsquemaDjango}://{HttpSyncClient.ServidorDjango}:{HttpSyncClient.PuertoDjango}/api/variedad-citrico/";
+
+				bool okConn = await http.VerificarConexionAsync();
+				if (!okConn)
+				{
+					MessageBox.Show(
+						$"No logro conectar con la API.\n\nProbé: {testUrl}\n\nRevisa IP/puerto (tabla ConfiguracionSync) o que el servidor esté arriba.",
+						"Sincronización",
+						MessageBoxButtons.OK,
+						MessageBoxIcon.Warning
+					);
+
+					_syncTried = true;
+					return;
+				}
+
+				var progress = new Progress<(int, string)>(p =>
+				{
+					System.Diagnostics.Debug.WriteLine($"[SYNC][Cítricos] {p.Item1}% - {p.Item2}");
+				});
+
+				var (success, message) = await http.SincronizarTodoAsync(progress);
+
+				if (!success)
+				{
+					MessageBox.Show(message, "Sincronización", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				}
+
+				_syncTried = true;
+			}
+			catch (Exception ex)
+			{
+				MessageBox.Show(ex.Message, "Sincronización", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				_syncTried = true;
+			}
+			finally
+			{
+				_syncInProgress = false;
+			}
+		}
+
 		/// <summary>
 		/// Constructor del formulario generador de etiquetas de ventana para cítricos
 		/// Inicializa todos los componentes visuales del formulario
 		/// </summary>
-		public frm_generadorVentana_Citricos()
+		public frm_generadorVentana_Citricos() : this(null)
 		{
-			this.InitializeComponent();
 		}
+
+		internal frm_generadorVentana_Citricos(SeguimientoActualizacionesEtiquetas seguimiento)
+		{
+		    _seguimiento = seguimiento;
+			this.InitializeComponent();
+			this.Icon = MarcaAplicacion.Icono;
+			this.AcceptButton = this.button5;
+			SubscribeCatalogUpdates();
+		}
+
+
+private bool _catalogosCargados;
+private bool _recargandoCatalogos;
+
+private void SubscribeCatalogUpdates()
+{
+    var cliente = HttpSyncClient.Instance;
+    cliente.CatalogoAplicado += CatalogoAplicado;
+    this.Disposed += (s, e) => cliente.CatalogoAplicado -= CatalogoAplicado;
+}
+
+private void CatalogoAplicado(object sender, EventArgs e)
+{
+    if (IsDisposed || !IsHandleCreated) return;
+    BeginInvoke(new Action(() =>
+    {
+        if (!IsDisposed && _catalogosCargados)
+            RecargarTodosLosCombos();
+    }));
+}
+
+private void RecargarTodosLosCombos()
+{
+    _recargandoCatalogos = true;
+    try
+    {
+            SeleccionCatalogo.Recargar(true, cmb_variedad, LlenaVariedad);
+            SeleccionCatalogo.Recargar(true, cmb_packing, LlenaPacking);
+            SeleccionCatalogo.Recargar(true, cmb_tipo_embalaje, LlenaEmbalaje);
+            SeleccionCatalogo.Recargar(true, cmb_calibre, LlenaCalibres);
+            SeleccionCatalogo.Recargar(true, cmb_Recibidor, LlenaRecibidor);
+            SeleccionCatalogo.Recargar(true, cmb_productor, LlenaProductor);
+            SeleccionCatalogo.Recargar(true, cbx_pallets, LlenaCantidadCajas);
+            ActualizarNumeroInternoVariedad();
+            pb_etiqueta.ImageLocation = null;
+            pb_etiqueta.Image = null;
+    }
+    finally
+    {
+        _recargandoCatalogos = false;
+    }
+}
+
 
 		// Helper para obtener id seleccionado de un ComboBox (compatibilidad con otros formularios)
 		private int? TryGetSelectedId(ComboBox cmb)
@@ -103,8 +224,12 @@ namespace WindowsFormsApplication1
 		/// </summary>
 		/// <param name="sender">Objeto que disparó el evento</param>
 		/// <param name="e">Argumentos del evento</param>
-		private void Form1_Load(object sender, EventArgs e)
+		private async void Form1_Load(object sender, EventArgs e)
 		{
+
+			// Si la BD local está vacía, sincronizamos desde la API antes de cargar combos.
+			await EnsureCatalogosAsync();
+
          // Llena los combos desde BD (tablas específicas para cítricos)
 			this.LlenaVariedad();
 			this.LlenaPacking();
@@ -122,11 +247,10 @@ namespace WindowsFormsApplication1
 			if (this.cmb_calibre.Items.Count > 0) this.cmb_calibre.SelectedIndex = 0;
 			if (this.cmb_cat1.Items.Count > 0) this.cmb_cat1.SelectedIndex = 0;
 			if (this.cmb_productor.Items.Count > 0) this.cmb_productor.SelectedIndex = 0;
-            if (this.cbx_pallets.Items.Count > 1)
-                this.cbx_pallets.SelectedIndex = 1;
-            else if (this.cbx_pallets.Items.Count == 1)
+            if (this.cbx_pallets.Items.Count > 0)
                 this.cbx_pallets.SelectedIndex = 0;
             // si no hay items no hacemos nada
+			_catalogosCargados = true;
         }
 
         /// <summary>
@@ -140,6 +264,12 @@ namespace WindowsFormsApplication1
 		{
 			try
 			{
+				if (this.pb_etiqueta.Image == null)
+				{
+					MessageBox.Show("No hay una imagen generada para copiar.", "Advertencia", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+					return;
+				}
+
 				// Rota la imagen 90 grados para orientación de impresión
 				this.pb_etiqueta.Image.RotateFlip(RotateFlipType.Rotate90FlipNone);
 				// Copia al portapapeles
@@ -147,9 +277,9 @@ namespace WindowsFormsApplication1
 				// Restaura la rotación original (270 grados = -90 grados)
 				this.pb_etiqueta.Image.RotateFlip(RotateFlipType.Rotate270FlipNone);
 			}
-			catch (Exception)
+			catch (Exception ex)
 			{
-				// Silenciosamente ignora errores de copia
+				MessageBox.Show("Ocurrió un error al intentar copiar la imagen: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
 
@@ -253,6 +383,7 @@ namespace WindowsFormsApplication1
 				this.cmb_variedad.DisplayMember = "Name";
 				this.cmb_variedad.ValueMember = "Value";
 				this.cmb_variedad.DataSource = items;
+				ActualizarNumeroInternoVariedad();
 			}
 			catch
 			{
@@ -264,9 +395,14 @@ namespace WindowsFormsApplication1
 		// Al cambiar la selección de variedad, además de limpiar la vista, cargamos y mostramos el numero_interno
 		private void cmb_variedad_SelectionChangeCommitted(object sender, EventArgs e)
 		{
+			this.pb_etiqueta.Image = null;
+			ActualizarNumeroInternoVariedad();
+		}
+
+		private void ActualizarNumeroInternoVariedad()
+		{
 			try
 			{
-				this.pb_etiqueta.Image = null;
 				// Intentamos obtener el id seleccionado (Item)
 				int? id = TryGetSelectedId(this.cmb_variedad);
 				string numero = string.Empty;
@@ -342,6 +478,7 @@ namespace WindowsFormsApplication1
 		/// </summary>
 		private void cmb_variedad_SelectedIndexChanged(object sender, EventArgs e)
 		{
+			if (_recargandoCatalogos) return;
            this.LlenaCalibres();
 			this.pb_etiqueta.Image = null;
 			// Actualizar numero_interno de la variedad seleccionada para usar en el dibujo
@@ -378,7 +515,7 @@ namespace WindowsFormsApplication1
          try
 			{
               var db = DatabaseManager.Instance;
-				var items = db.GetCalibresItems();
+				var items = db.GetCalibresCitricoItems();
 				this.cmb_calibre.DisplayMember = "Dato";
 				this.cmb_calibre.ValueMember = "Id";
 				this.cmb_calibre.DataSource = items;
@@ -492,7 +629,7 @@ namespace WindowsFormsApplication1
 			try
 			{
 				var db = DatabaseManager.Instance;
-				var items = db.GetPackingsCitrico().Select((s, i) => new WindowsFormsApplication1.Data.Item(s, i + 1)).ToList();
+				var items = db.GetPackingsCitricoItems();
 				this.cmb_packing.DisplayMember = "Name";
 				this.cmb_packing.ValueMember = "Value";
 				this.cmb_packing.DataSource = items;
@@ -508,7 +645,8 @@ namespace WindowsFormsApplication1
 			try
 			{
 				var db = DatabaseManager.Instance;
-				var items = db.GetRecibidoresCitrico().Select((s, i) => new WindowsFormsApplication1.Data.Item(s, i + 1)).ToList();
+				var items = db.GetRecibidoresCitricoItems();
+				items.Insert(0, new WindowsFormsApplication1.Data.Item(string.Empty, 0));
 				this.cmb_Recibidor.DisplayMember = "Name";
 				this.cmb_Recibidor.ValueMember = "Value";
 				this.cmb_Recibidor.DataSource = items;
@@ -524,7 +662,7 @@ namespace WindowsFormsApplication1
 			try
 			{
 				var db = DatabaseManager.Instance;
-				var items = db.GetProductoresCitrico().Select((s, i) => new WindowsFormsApplication1.Data.Item(s, i + 1)).ToList();
+				var items = db.GetProductoresCitricoItems();
 				this.cmb_productor.DisplayMember = "Name";
 				this.cmb_productor.ValueMember = "Value";
 				this.cmb_productor.DataSource = items;
@@ -540,10 +678,10 @@ namespace WindowsFormsApplication1
 			try
 			{
 				var db = DatabaseManager.Instance;
-               var items = db.GetCantidadCajasCitrico().Select((s, i) => new WindowsFormsApplication1.Data.Item(s, i + 1)).ToList();
+				var items = db.GetCantidadCajasCitricoItems();
 				// Usar el combo de pallets (cbx_pallets) en el diseñador para cantidad de cajas
-				this.cbx_pallets.DisplayMember = "Name";
-				this.cbx_pallets.ValueMember = "Value";
+				this.cbx_pallets.DisplayMember = "Dato";
+				this.cbx_pallets.ValueMember = "Id";
 				this.cbx_pallets.DataSource = items;
 			}
 			catch
@@ -580,24 +718,15 @@ namespace WindowsFormsApplication1
 		/// <param name="e">Argumentos del evento</param>
 		private void button5_Click(object sender, EventArgs e)
 		{
-			// Actualiza el título de la ventana con el número de línea
-			this.Text = "L-" + this.txt_linea.Text + " - Generador PTI";
 			try
 			{
-				// Validación 1: Verificar formato de fecha agrícola
-				if (this.txt_fecha_agricola.Text.Trim() != "")
+				string fechaAgricola = this.txt_fecha_agricola.Text.Trim();
+				if (!DateTime.TryParseExact(fechaAgricola, "dd-MM-yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
 				{
-					try
-					{
-						DateTime dateTime = DateTime.ParseExact(this.txt_fecha_agricola.Text.Trim(), "dd-MM-yyyy", null);
-					}
-					catch
-					{
-						MessageBox.Show("Formato de Fecha Incorrecto.");
-						this.pb_etiqueta.Image = null;
-						this.txt_fecha_agricola.Focus();
-						return;
-					}
+					MessageBox.Show(this, "Ingresa una fecha agrícola válida en formato DD-MM-AAAA.", "Fecha inválida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+					this.pb_etiqueta.Image = null;
+					this.txt_fecha_agricola.Focus();
+					return;
 				}
 				
 				// Validación 2: Verificar que el lote no esté vacío
@@ -621,450 +750,132 @@ namespace WindowsFormsApplication1
 					this.pb_etiqueta.Image = null;
 					this.cmb_variedad.Focus();
 				}
-				// Validación 5: Verificar longitud de fecha agrícola
-				else if (this.txt_fecha_agricola.Text.Trim().Length < 4)
-				{
-					MessageBox.Show("Favor ingresar Fecha Agricola de 4 caracteres.");
-					this.pb_etiqueta.Image = null;
-					this.txt_fecha_agricola.Focus();
-				}
 				else
 				{
-					// Todas las validaciones pasaron
-					string empty = string.Empty;
-					// Construye el código compuesto: CSG (6 dígitos) + Variedad (2 dígitos) + Lote
-					string text = this.cmb_productor.Text.Trim().Substring(0, 6).ToString() + this.cmb_variedad.Text.Trim().Substring(0, 2).ToString() + this.txt_lote.Text.Trim();
-					
-					// Maneja la fecha de empaque (opcional)
-					if (this.txt_date.Text.Trim() == "")
+					// Validar CSG y CSP con los IDs del catálogo de cítricos.
+					var db = DatabaseManager.Instance;
+					int? productorId = TryGetSelectedId(this.cmb_productor);
+					string csg = productorId.HasValue ? db.GetCsgByProductorCitricoId(productorId.Value) : string.Empty;
+					if (string.IsNullOrWhiteSpace(csg))
 					{
-						DateTime dateTime2 = Convert.ToDateTime("01-01-2001"); // Fecha por defecto si no se ingresa
+						MessageBox.Show("Selecciona un productor de cítricos con CSG registrado.");
+						this.pb_etiqueta.Image = null;
+						this.cmb_productor.Focus();
+						return;
 					}
-					else
+
+					int? packingId = TryGetSelectedId(this.cmb_packing);
+					long? csp = packingId.HasValue ? db.GetCspByPackingCitricoId(packingId.Value) : null;
+					if (!csp.HasValue)
 					{
-						DateTime dateTime2 = Convert.ToDateTime(this.txt_date.Text.Trim());
+						MessageBox.Show("Selecciona un packing de cítricos con CSP registrado.");
+						this.pb_etiqueta.Image = null;
+						this.cmb_packing.Focus();
+						return;
 					}
-					
-					// Genera la etiqueta completa
-					this.DibujaEtiquetaCOMPLETA();
+
+					ActualizarNumeroInternoVariedad();
+					this.DibujaEtiquetaCOMPLETA(csg, csp.Value, fechaAgricola);
+					_seguimiento?.RegistrarGeneracion("ventana_citrico");
 				}
 			}
 			catch (Exception)
 			{
-				MessageBox.Show("Error al generar el Voice Pick Code");
+				MessageBox.Show(this, "No se pudo generar la etiqueta de cítricos.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				this.pb_etiqueta.Image = null;
 			}
 		}
 
 		/// <summary>
-		/// Dibuja la etiqueta completa de cítricos con todos sus elementos
-		/// Crea una imagen de 1600x800 píxeles con:
-		/// - Tabla de información (Province/Township y Code)
-		/// - Calibre (tamaño grande en esquina superior izquierda)
-		/// - Número de pallets
-		/// - Código de variedad
-		/// - Nombre del recibidor (ajusta tamaño de fuente automáticamente)
-		/// - Códigos CSG (productor) y CSP (packing)
-		/// - Ubicación (ELQUI, COQUIMBO)
-		/// - Fecha, lote y tipo de emballaje
-		/// Guarda la imagen como "etiqueta.jpg" y la muestra en el PictureBox
+		/// Genera el JPG de 1600 × 800 con la cuadrícula, posiciones y tipografía de Voice Pick Code.
 		/// </summary>
-		private void DibujaEtiquetaCOMPLETA()
+		private void DibujaEtiquetaCOMPLETA(string csg, long csp, string fechaAgricola)
 		{
-			// Inicializa generadores de códigos de barras
-			//BarcodeGenerator barcodeGenerator = new BarcodeGenerator();
-			//BarcodeGenerator_PLU barcodeGenerator_PLU = new BarcodeGenerator_PLU();
-			
-			// Crea contextos gráficos temporales
-			Graphics g = Graphics.FromImage(new Bitmap(1, 1));
-			Graphics graphics = Graphics.FromImage(new Bitmap(1, 1));
-			Bitmap image = new Bitmap(1, 1, PixelFormat.Format32bppArgb);
-			g = Graphics.FromImage(image);
-			graphics = Graphics.FromImage(image);
-			
-			string empty = string.Empty;
-			string empty2 = string.Empty;
-			
-			// Genera código de barras temporal
-			Image image2 = null; //barcodeGenerator.DrawCode128(g, "123456789", 0, 0);
-			
-			// Obtiene valores de los controles
-			string text = this.cmb_titulo2.Text.Trim();
-			// Construye código compuesto: Productor (6) + Variedad (2) + Lote
-			string text2 = this.cmb_productor.Text.Trim().Substring(0, 6).ToString() + this.cmb_variedad.Text.Trim().Substring(0, 2).ToString() + this.txt_lote.Text.Trim();
-			string empty3 = string.Empty;
-			
-			// Define ubicación geográfica
-			string str = "ELQUI";
-			string str2 = "COQUIMBO";
-			
-			// Dimensiones de la etiqueta
-			int width = 1600;
-			int height = 800;
-			Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-			
-			// SECCIÓN 1: Dibuja el fondo blanco y las líneas de la tabla
-			for (int i = 0; i < bitmap.Width; i++)
+			const string ubicacion = "ELQUI, COQUIMBO";
+			using (var bitmap = new Bitmap(1600, 800, PixelFormat.Format32bppArgb))
 			{
-				for (int j = 0; j < bitmap.Height; j++)
+				using (var dibujo = Graphics.FromImage(bitmap))
+				using (var centrado = new StringFormat { Alignment = StringAlignment.Center })
+				using (var izquierda = new StringFormat { Alignment = StringAlignment.Near })
 				{
-					// Establece fondo blanco
-					bitmap.SetPixel(i, j, Color.White);
-					
-					// Dibuja líneas horizontales de la tabla
-					if (i > 390 & i < 928 & j > 210 & j < 213)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Línea superior
-					}
-					if (i > 390 & i < 928 & j > 250 & j < 253)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Línea 2
-					}
-					if (i > 390 & i < 928 & j > 300 & j < 303)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Línea 3
-					}
-					if (i > 390 & i < 928 & j > 350 & j < 353)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Línea inferior
-					}
-					
-					// Dibuja líneas verticales de la tabla
-					if (i > 390 & i < 393 & j > 210 & j < 353)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Borde izquierdo
-					}
-					if (i > 735 & i < 738 & j > 210 & j < 353)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Línea divisoria
-					}
-					if (i > 925 & i < 928 & j > 210 & j < 353)
-					{
-						bitmap.SetPixel(i, j, Color.Black); // Borde derecho
-					}
-				}
-			}
-			Graphics graphics2 = Graphics.FromImage(bitmap);
-			graphics2.SmoothingMode = SmoothingMode.AntiAlias;
-			int[] array = new int[]
-			{
-				36,
-				34,
-				32,
-				30,
-				28,
-				26,
-				24,
-				22,
-				20,
-				18,
-				16,
-				14,
-				12,
-				10,
-				8,
-				6,
-				4
-			};
-			Font font = null;
-			font = new Font("arial", 120f, FontStyle.Bold);
-			if (this.cmb_calibre.Text.Length > 3)
-			{
-				font = new Font("arial", 80f, FontStyle.Bold);
-			}
-			StringFormat stringFormat = new StringFormat();
-			stringFormat.Alignment = StringAlignment.Center;
-			SolidBrush brush = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString(this.cmb_calibre.Text, font, brush, new Point(190, 110), stringFormat);
-			font = new Font("Impact", 160f, FontStyle.Regular);
-			StringFormat stringFormat2 = new StringFormat();
-			stringFormat2.Alignment = StringAlignment.Center;
-			SolidBrush brush2 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString(this.cbx_pallets.Text, font, brush2, new Point(190, 450), stringFormat2);
-			font = new Font("arial", 22f, FontStyle.Regular);
-			StringFormat stringFormat3 = new StringFormat();
-			stringFormat3.Alignment = StringAlignment.Center;
-			SolidBrush brush3 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString("Province and Township", font, brush3, new Point(570, 215), stringFormat3);
-			font = new Font("arial", 22f, FontStyle.Regular);
-			StringFormat stringFormat4 = new StringFormat();
-			stringFormat4.Alignment = StringAlignment.Center;
-			SolidBrush brush4 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString("Code", font, brush4, new Point(830, 215), stringFormat4);
-			font = new Font("arial", 180f, FontStyle.Bold);
-			StringFormat stringFormat5 = new StringFormat();
-			stringFormat5.Alignment = StringAlignment.Center;
-			SolidBrush brush5 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-        // Se omite mostrar un caracter tomado de la cadena de variedad (previene letra 'n' inesperada)
-		// El identificador interno (numero_interno) se muestra más abajo si existe.
+					dibujo.Clear(Color.White);
+					dibujo.FillRectangle(Brushes.Black, 391, 211, 537, 2);
+					dibujo.FillRectangle(Brushes.Black, 391, 251, 537, 2);
+					dibujo.FillRectangle(Brushes.Black, 391, 301, 537, 2);
+					dibujo.FillRectangle(Brushes.Black, 391, 351, 537, 2);
+					dibujo.FillRectangle(Brushes.Black, 391, 211, 2, 142);
+					dibujo.FillRectangle(Brushes.Black, 736, 211, 2, 142);
+					dibujo.FillRectangle(Brushes.Black, 926, 211, 2, 142);
+					dibujo.SmoothingMode = SmoothingMode.AntiAlias;
 
-		// Dibuja numero_interno de la variedad en la esquina superior derecha (si existe)
-		try
-		{
-			if (!string.IsNullOrWhiteSpace(this._variedadNumeroInterno))
-			{
-				Font fontN = new Font("arial", 160f, FontStyle.Bold);
-				StringFormat sfN = new StringFormat();
-				sfN.Alignment = StringAlignment.Center;
-				SolidBrush brushN = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-				// Posición aproximada en la esquina superior derecha
-				graphics2.DrawString(this._variedadNumeroInterno, fontN, brushN, new Point(1400, 120), sfN);
+					string calibre = this.cmb_calibre.Text;
+					DibujarTextoEtiqueta(dibujo, calibre, 190, 110, calibre.Length > 3 ? 80 : 120, centrado);
+					DibujarTextoEtiqueta(dibujo, this.cbx_pallets.Text, 190, 450, 160, centrado, FontStyle.Regular, "Impact");
+					DibujarTextoEtiqueta(dibujo, "Province and Township", 570, 215, 22, centrado, FontStyle.Regular);
+					DibujarTextoEtiqueta(dibujo, "Code", 830, 215, 22, centrado, FontStyle.Regular);
+					DibujarTextoEtiqueta(dibujo, this._variedadNumeroInterno, 1280, 100, 180, centrado);
+					DibujarRecibidor(dibujo, this.cmb_Recibidor.Text, centrado);
+					DibujarTextoEtiqueta(dibujo, "CSG " + csg, 832, 260, 22, centrado);
+					DibujarTextoEtiqueta(dibujo, "CSP " + csp, 832, 310, 22, centrado);
+					DibujarTextoEtiqueta(dibujo, ubicacion, 563, 265, 17, centrado);
+					DibujarTextoEtiqueta(dibujo, ubicacion, 563, 315, 17, centrado);
+					DibujarTextoEtiqueta(dibujo, "INNER PACK: " + this.cmb_tipo_embalaje.Text, 380, 45, 34, izquierda);
+					DibujarTextoEtiqueta(dibujo, "DATE: " + fechaAgricola, 380, 95, 34, izquierda);
+					DibujarTextoEtiqueta(dibujo, "LOTE: " + this.txt_lote.Text, 380, 145, 34, izquierda);
+				}
+				bitmap.Save("etiqueta.jpg", ImageFormat.Jpeg);
 			}
-		}
-		catch { }
-			string text3 = this.cmb_Recibidor.Text.Trim().ToString();
-			string[] array2;
-			if (this.cmb_Recibidor.Text.Trim() == "10 T Seedless" || this.cmb_Recibidor.Text.Trim() == "16 Iniagrape-one cv.")
-			{
-				array2 = text3.Split(new char[]
-				{
-					'X'
-				});
-			}
-			else if (this.cmb_Recibidor.Text.Trim() == "AM FRESH_NORTH_AMERICA" || this.cmb_Recibidor.Text.Trim() == "AM FRESH_NORTH_AMERICA" || this.cmb_Recibidor.Text.Trim() == "GUAN CHAN_INTERNATIONAL_(IPG)" || this.cmb_Recibidor.Text.Trim() == "DEREK L_WANG_(IPG)")
-			{
-				array2 = text3.Split(new char[]
-				{
-					'_'
-				});
-			}
-			else
-			{
-				array2 = text3.Split(new char[]
-				{
-					' '
-				});
-			}
-			int[] array3 = new int[]
-			{
-				68,
-				64,
-				60,
-				56,
-				52,
-				48,
-				44,
-				40,
-				36,
-				32,
-				28,
-				24,
-				20
-			};
-			if (array2.Length.ToString() == "1")
-			{
-				try
-				{
-					font = new Font("arial", 36f, FontStyle.Bold);
-					StringFormat stringFormat6 = new StringFormat();
-					stringFormat6.Alignment = StringAlignment.Center;
-					SolidBrush brush6 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-					graphics2.DrawString("", font, brush6, new Point(670, 520), stringFormat6);
-				}
-				catch (Exception)
-				{
-				}
-				try
-				{
-					for (int k = 0; k < 12; k++)
-					{
-						font = new Font("arial", (float)array3[k], FontStyle.Bold);
-						if ((ushort)graphics2.MeasureString(array2[0], font).Width < 400)
-						{
-							break;
-						}
-					}
-					StringFormat stringFormat7 = new StringFormat();
-					stringFormat7.Alignment = StringAlignment.Center;
-					SolidBrush brush7 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-					graphics2.DrawString(array2[0], font, brush7, new Point(670, 550), stringFormat7);
-				}
-				catch (Exception)
-				{
-				}
-			}
-			else
-			{
-				int num = 0;
-				int num2 = 0;
-				int num3 = 0;
-				try
-				{
-					for (int k = 0; k < 12; k++)
-					{
-						font = new Font("arial", (float)array3[k], FontStyle.Bold);
-						if ((ushort)graphics2.MeasureString(array2[0], font).Width < 400)
-						{
-							break;
-						}
-						num = k;
-					}
-					for (int k = 0; k < 12; k++)
-					{
-						font = new Font("arial", (float)array3[k], FontStyle.Bold);
-						if ((ushort)graphics2.MeasureString(array2[1], font).Width < 350)
-						{
-							break;
-						}
-						num2 = k;
-					}
-					if (num > num2)
-					{
-						num3 = num;
-					}
-					else
-					{
-						num3 = num2;
-					}
-				}
-				catch (Exception)
-				{
-				}
-				try
-				{
-					font = new Font("arial", (float)array3[num3], FontStyle.Bold);
-					StringFormat stringFormat6 = new StringFormat();
-					stringFormat6.Alignment = StringAlignment.Center;
-					SolidBrush brush6 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-					graphics2.DrawString(array2[0], font, brush6, new Point(670, 450), stringFormat6);
-				}
-				catch (Exception)
-				{
-				}
-				try
-				{
-					font = new Font("arial", (float)array3[num3], FontStyle.Bold);
-					StringFormat stringFormat7 = new StringFormat();
-					stringFormat7.Alignment = StringAlignment.Center;
-					SolidBrush brush7 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-					graphics2.DrawString(array2[1], font, brush7, new Point(670, 550), stringFormat7);
-				}
-				catch (Exception)
-				{
-				}
-				try
-				{
-					font = new Font("arial", (float)array3[num3], FontStyle.Bold);
-					StringFormat stringFormat8 = new StringFormat();
-					stringFormat8.Alignment = StringAlignment.Center;
-					SolidBrush brush8 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-					graphics2.DrawString(array2[2], font, brush8, new Point(670, 650), stringFormat8);
-				}
-				catch (Exception)
-				{
-				}
-			}
-            font = new Font("arial", 22f, FontStyle.Bold);
-			StringFormat stringFormat9 = new StringFormat();
-			stringFormat9.Alignment = StringAlignment.Center;
-			SolidBrush brush9 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			// Obtener CSG desde la tabla ProductorCitrico usando el texto del productor.
-			string productorTexto = this.cmb_productor?.Text?.Trim() ?? string.Empty;
-			string csgValue = string.Empty;
-			try
-			{
-				if (!string.IsNullOrWhiteSpace(productorTexto))
-					csgValue = WindowsFormsApplication1.Data.DatabaseManager.Instance.GetCsgForProductor(productorTexto);
-			}
-			catch { }
-			if (!string.IsNullOrWhiteSpace(csgValue))
-			{
-				graphics2.DrawString("CSG " + csgValue, font, brush9, new Point(832, 260), stringFormat9);
-			}
-			else
-			{
-				// Fallback: si no existe CSG en la tabla, usamos los primeros 6 caracteres del texto del productor (compatibilidad legacy)
-				string fallback = productorTexto.Length >= 6 ? productorTexto.Substring(0, 6) : productorTexto;
-				graphics2.DrawString("CSG " + fallback, font, brush9, new Point(832, 260), stringFormat9);
-			}
-         // Intentamos obtener CSP desde la base de datos usando el id seleccionado
-			string packingCsp = string.Empty;
-         try
-			{
-				int? packingId = null;
-				// SelectedItem may be an Item
-				if (this.cmb_packing?.SelectedItem is WindowsFormsApplication1.Data.Item it)
-					packingId = it.Id;
-				// Try SelectedValue
-				if (!packingId.HasValue && this.cmb_packing?.SelectedValue != null)
-				{
-					if (int.TryParse(this.cmb_packing.SelectedValue.ToString(), out var v)) packingId = v;
-				}
-				// Fallback: parse text tokens
-				if (!packingId.HasValue)
-				{
-					var txt = this.cmb_packing?.Text?.Trim();
-					if (!string.IsNullOrWhiteSpace(txt))
-					{
-						var parts = txt.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-						int idVal;
-						if (parts.Length > 0 && int.TryParse(parts[0], out idVal)) packingId = idVal;
-						else if (parts.Length > 0 && int.TryParse(parts[parts.Length - 1], out idVal)) packingId = idVal;
-					}
-				}
-				if (packingId.HasValue)
-				{
-					var cspVal = WindowsFormsApplication1.Data.DatabaseManager.Instance.GetCspByPackingId(packingId.Value);
-					if (cspVal.HasValue)
-						packingCsp = cspVal.Value.ToString();
-				}
-			}
-			catch { }
-
-			font = new Font("arial", 22f, FontStyle.Bold);
-			StringFormat stringFormat10 = new StringFormat();
-			stringFormat10.Alignment = StringAlignment.Center;
-			SolidBrush brush10 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			if (!string.IsNullOrWhiteSpace(packingCsp))
-			{
-				graphics2.DrawString("CSP " + packingCsp, font, brush10, new Point(832, 310), stringFormat10);
-			}
-			else
-			{
-				// Fallback: compatibilidad con formatos legacy en el texto del combo
-				if (this.cmb_packing.Text.Trim().ToString() == "146 P. Los Pimientos Terreno                      3101432")
-					graphics2.DrawString("CSP " + this.cmb_packing.Text.Trim().Substring(50, 7).ToString(), font, brush10, new Point(832, 310), stringFormat10);
-				else
-					graphics2.DrawString("CSP " + this.cmb_packing.Text.Trim().Substring(50, 6).ToString(), font, brush10, new Point(832, 310), stringFormat10);
-			}
-			font = new Font("arial", 17f, FontStyle.Bold);
-			StringFormat stringFormat11 = new StringFormat();
-			stringFormat11.Alignment = StringAlignment.Center;
-			SolidBrush brush11 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString(str + ", " + str2, font, brush11, new Point(563, 265), stringFormat11);
-			font = new Font("arial", 17f, FontStyle.Bold);
-			StringFormat stringFormat12 = new StringFormat();
-			stringFormat12.Alignment = StringAlignment.Center;
-			SolidBrush brush12 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString(str + ", " + str2, font, brush12, new Point(563, 315), stringFormat12);
-			font = new Font("arial", 34f, FontStyle.Bold);
-			StringFormat stringFormat13 = new StringFormat();
-			stringFormat13.Alignment = StringAlignment.Near;
-			SolidBrush brush13 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString("DATE: " + this.txt_fecha_agricola.Text, font, brush13, new Point(380, 95), stringFormat13);
-			font = new Font("arial", 34f, FontStyle.Bold);
-			StringFormat stringFormat14 = new StringFormat();
-			stringFormat14.Alignment = StringAlignment.Near;
-			SolidBrush brush14 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString("LOTE: " + this.txt_lote.Text, font, brush14, new Point(380, 145), stringFormat14);
-			font = new Font("arial", 34f, FontStyle.Bold);
-			StringFormat stringFormat15 = new StringFormat();
-			stringFormat15.Alignment = StringAlignment.Near;
-			SolidBrush brush15 = new SolidBrush(Color.FromArgb(255, 0, 0, 0));
-			graphics2.DrawString("INNER PACK: " + this.cmb_tipo_embalaje.Text, font, brush15, new Point(380, 45), stringFormat15);
-			image2 = bitmap;
-			image2.Save("etiqueta.jpg", ImageFormat.Jpeg);
-			graphics2.Dispose();
-			image2.Dispose();
 			this.pb_etiqueta.ImageLocation = "etiqueta.jpg";
 		}
 
-		/// <summary>
-		/// Evento de cambio de selección en el combo de productor
-		/// (Actualmente sin implementación)
-		/// </summary>
-		private void cmb_productor_SelectedIndexChanged(object sender, EventArgs e)
+		private static void DibujarTextoEtiqueta(Graphics dibujo, string texto, int x, int y, int puntos,
+			StringFormat formato, FontStyle estilo = FontStyle.Bold, string familia = "Arial")
 		{
+			using (var fuente = new Font(familia, puntos, estilo))
+				dibujo.DrawString(texto, fuente, Brushes.Black, new Point(x, y), formato);
+		}
+
+		private static void DibujarRecibidor(Graphics dibujo, string recibidor, StringFormat centrado)
+		{
+			string[] lineas = LabelDrawingHelper.SplitIntoLines(recibidor);
+			if (lineas.Length == 0)
+				return;
+
+			bool variasLineas = lineas.Length > 1;
+			int puntos = 24;
+			for (int candidato = 68; candidato >= 24; candidato -= 4)
+			{
+				using (var fuente = new Font("Arial", candidato, FontStyle.Bold))
+				{
+					if (dibujo.MeasureString(lineas[0], fuente).Width < 400
+						&& (!variasLineas || dibujo.MeasureString(lineas[1], fuente).Width < 350))
+					{
+						// El original usa el paso de tamaño anterior cuando hay varias líneas.
+						puntos = variasLineas ? Math.Min(68, candidato + 4) : candidato;
+						break;
+					}
+				}
+			}
+
+			int y = variasLineas ? 450 : 550;
+			using (var fuente = new Font("Arial", puntos, FontStyle.Bold))
+			{
+				foreach (string linea in lineas)
+				{
+					dibujo.DrawString(linea, fuente, Brushes.Black, new Point(670, y), centrado);
+					y += 100;
+				}
+			}
+		}
+
+		/// <summary>
+		/// Limpia la vista previa cuando cambian el productor, el recibidor o la cantidad de cajas.
+		/// </summary>
+		private void DatosEtiqueta_SelectedIndexChanged(object sender, EventArgs e)
+		{
+			if (_recargandoCatalogos) return;
+			this.pb_etiqueta.ImageLocation = null;
+			this.pb_etiqueta.Image = null;
 		}
 
 		/// <summary>
@@ -1074,27 +885,6 @@ namespace WindowsFormsApplication1
 		private void chb_pesofijo_CheckedChanged(object sender, EventArgs e)
 		{
 			this.LlenaEmbalaje();
-		}
-
-		/// <summary>
-		/// Evento al salir del campo de fecha agrícola
-		/// Valida que la fecha esté en formato correcto dd-MM-yyyy
-		/// Si el formato es incorrecto, muestra un mensaje y devuelve el foco al campo
-		/// </summary>
-		private void txt_fecha_agricola_Leave(object sender, EventArgs e)
-		{
-			if (this.txt_fecha_agricola.Text.Trim() != "")
-			{
-				try
-				{
-					DateTime dateTime = DateTime.ParseExact(this.txt_fecha_agricola.Text.Trim(), "dd-MM-yyyy", null);
-				}
-				catch
-				{
-					MessageBox.Show("Formato de Fecha Incorrecto.");
-					this.txt_fecha_agricola.Focus();
-				}
-			}
 		}
 
 		/// <summary>

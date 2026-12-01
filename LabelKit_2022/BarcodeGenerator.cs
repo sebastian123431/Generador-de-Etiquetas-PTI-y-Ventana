@@ -419,7 +419,7 @@ namespace LabelKit_2022
 		}
 
 		// Token: 0x0600007F RID: 127 RVA: 0x00007988 File Offset: 0x00005B88
-		public Image DrawCode128(Graphics g, string code, int x, int y)
+		public Image DrawCode128(Graphics g, string code, int x, int y, bool gs1 = false)
 		{
 			Bitmap bitmap = new Bitmap(this.width, this.height, PixelFormat.Format32bppArgb);
 			g = Graphics.FromImage(bitmap);
@@ -461,6 +461,9 @@ namespace LabelKit_2022
 					list.Add(this.EncodeCodeB(code[i]));
 				}
 			}
+			// FNC1 distingue GS1-128 de Code 128 y forma parte de la suma de control.
+			if (gs1 && list.Count > 0)
+				list.Insert(1, 102);
 			list.Add(this.CheckDigitCode128(list));
 			string text = "";
 			for (int i = 0; i < list.Count; i++)

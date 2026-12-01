@@ -1,4 +1,4 @@
-﻿namespace WindowsFormsApplication1
+namespace WindowsFormsApplication1
 {
 	/// <summary>
 	/// Clase parcial frm_generadorVentana_Citricos - Parte Designer (generada automáticamente)
@@ -243,6 +243,7 @@
             this.cbx_pallets.Name = "cbx_pallets";
             this.cbx_pallets.Size = new System.Drawing.Size(160, 33);
             this.cbx_pallets.TabIndex = 52;
+            this.cbx_pallets.SelectedIndexChanged += new System.EventHandler(this.DatosEtiqueta_SelectedIndexChanged);
             // 
             // cmb_Recibidor
             // 
@@ -254,6 +255,7 @@
             this.cmb_Recibidor.Name = "cmb_Recibidor";
             this.cmb_Recibidor.Size = new System.Drawing.Size(312, 33);
             this.cmb_Recibidor.TabIndex = 53;
+            this.cmb_Recibidor.SelectedIndexChanged += new System.EventHandler(this.DatosEtiqueta_SelectedIndexChanged);
             // 
             // label6
             // 
@@ -295,7 +297,7 @@
             this.cmb_productor.Name = "cmb_productor";
             this.cmb_productor.Size = new System.Drawing.Size(231, 33);
             this.cmb_productor.TabIndex = 51;
-            this.cmb_productor.SelectedIndexChanged += new System.EventHandler(this.cmb_productor_SelectedIndexChanged);
+            this.cmb_productor.SelectedIndexChanged += new System.EventHandler(this.DatosEtiqueta_SelectedIndexChanged);
             // 
             // cmb_cat1
             // 
@@ -358,7 +360,7 @@
             // 
             this.label18.AutoSize = true;
             this.label18.Font = new System.Drawing.Font("Microsoft Sans Serif", 7F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label18.Location = new System.Drawing.Point(1029, 93);
+            this.label18.Location = new System.Drawing.Point(1042, 93);
             this.label18.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label18.Name = "label18";
             this.label18.Size = new System.Drawing.Size(83, 15);
@@ -411,19 +413,18 @@
             // 
             // txt_fecha_agricola
             // 
-            this.txt_fecha_agricola.Location = new System.Drawing.Point(920, 86);
+            this.txt_fecha_agricola.Location = new System.Drawing.Point(906, 86);
             this.txt_fecha_agricola.Margin = new System.Windows.Forms.Padding(4);
             this.txt_fecha_agricola.MaxLength = 10;
             this.txt_fecha_agricola.Name = "txt_fecha_agricola";
-            this.txt_fecha_agricola.Size = new System.Drawing.Size(101, 32);
+            this.txt_fecha_agricola.Size = new System.Drawing.Size(132, 32);
             this.txt_fecha_agricola.TabIndex = 11;
             this.txt_fecha_agricola.TextChanged += new System.EventHandler(this.txt_fecha_agricola_TextChanged);
-            this.txt_fecha_agricola.Leave += new System.EventHandler(this.txt_fecha_agricola_Leave);
             // 
             // label15
             // 
             this.label15.AutoSize = true;
-            this.label15.Location = new System.Drawing.Point(775, 90);
+            this.label15.Location = new System.Drawing.Point(750, 90);
             this.label15.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label15.Name = "label15";
             this.label15.Size = new System.Drawing.Size(146, 25);
@@ -570,7 +571,7 @@
             this.MaximizeBox = false;
             this.Name = "frm_generadorVentana_Citricos";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "FRUTICOLA Y EXPORTADORA ATACAMA - Temporada 2025/2026";
+            this.Text = "FRUTICOLA Y EXPORTADORA ATACAMA - Temporada 2026/2027";
             this.Load += new System.EventHandler(this.Form1_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pb_etiqueta)).EndInit();
             this.groupBox1.ResumeLayout(false);
@@ -786,7 +787,7 @@
 		/// Ubicación: (920,86) - Superior derecha
 		/// DIFERENCIA vs uvas: Acepta fecha completa (10 chars) vs solo MMDD (4 chars)
 		/// Se valida al salir del campo (evento Leave)
-		/// Eventos: TextChanged, Leave (txt_fecha_agricola_TextChanged, txt_fecha_agricola_Leave)
+		/// Evento: TextChanged (txt_fecha_agricola_TextChanged)
 		/// </summary>
 		private global::System.Windows.Forms.TextBox txt_fecha_agricola;
 
@@ -928,7 +929,7 @@
 		///   - "166251   La Estancia"
 		///   - "151976   El Guanaco"
 		/// Formato: "######   Nombre Productor"
-		/// Evento: SelectedIndexChanged (cmb_productor_SelectedIndexChanged)
+		/// Evento: SelectedIndexChanged (DatosEtiqueta_SelectedIndexChanged)
 		/// DIFERENCIA: Lista fija de productores de cítricos vs carga dinámica en uvas
 		/// </summary>
 		private global::System.Windows.Forms.ComboBox cmb_productor;

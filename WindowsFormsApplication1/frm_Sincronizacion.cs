@@ -1,70 +1,83 @@
 using System;
+using System.Threading;
 using System.Windows.Forms;
-using System.Threading.Tasks;
 using WindowsFormsApplication1.Data;
 
 namespace WindowsFormsApplication1
 {
     public partial class frm_Sincronizacion : Form
     {
+        private readonly SeguimientoActualizacionesEtiquetas _seguimiento;
+        private CancellationTokenSource _cancelacion;
         public string ErrorMessage { get; set; }
 
-        public frm_Sincronizacion()
+        public frm_Sincronizacion() : this(null)
+        {
+        }
+
+        internal frm_Sincronizacion(SeguimientoActualizacionesEtiquetas seguimiento)
         {
             InitializeComponent();
+            this.Icon = MarcaAplicacion.Icono;
+            _seguimiento = seguimiento;
         }
 
         private async void frm_Sincronizacion_Shown(object sender, EventArgs e)
         {
             progressBar.Style = ProgressBarStyle.Continuous;
-            lbl_Status.Text = "Probando conexión con la API...";
-
-            var progress = new Progress<(int, string)>(tuple =>
+            lbl_Status.Text = "Consultando el catálogo del portal...";
+            var cliente = HttpSyncClient.Instance;
+            bool catalogoAnterior = cliente.TieneCatalogoLocal;
+            bool aplicado = false;
+            using (var cancelacion = new CancellationTokenSource())
             {
-                progressBar.Value = tuple.Item1;
-                lbl_Status.Text = tuple.Item2;
-            });
-
-            try
-            {
-                // Primero probar la conexión
-                var testResult = await HttpSyncClient.Instance.TestConnectionAsync();
-                if (!testResult.success)
+                _cancelacion = cancelacion;
+                var token = cancelacion.Token;
+                var progress = new Progress<(int, string)>(avance =>
                 {
-                    ErrorMessage = testResult.message;
-                    MessageBox.Show($"Error de conexión: {ErrorMessage}", "Depuración");
-                    this.DialogResult = DialogResult.Cancel;
-                    this.Close();
-                    return;
-                }
+                    if (IsDisposed || token.IsCancellationRequested) return;
+                    progressBar.Value = avance.Item1;
+                    lbl_Status.Text = avance.Item2;
+                });
 
-                lbl_Status.Text = "Conexión exitosa. Iniciando sincronización...";
-                progressBar.Value = 10;
+                try
+                {
+                    var revisionesIniciales = _seguimiento != null ? await _seguimiento.ConsultarRevisionesAsync() : null;
+                    var resultado = await cliente.SincronizarTodoAsync(progress, token);
+                    aplicado = resultado.success;
+                    ErrorMessage = aplicado ? null : resultado.message;
+                    if (aplicado && _seguimiento != null)
+                        await _seguimiento.ConfirmarSincronizacionAsync(revisionesIniciales);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception ex) { ErrorMessage = HttpSyncClient.FormatearError(ex); }
+                finally { _cancelacion = null; }
 
-                var result = await HttpSyncClient.Instance.SincronizarTodoAsync(progress);
-                if (result.success)
+                if (IsDisposed) return;
+                if (!aplicado && !token.IsCancellationRequested)
                 {
-                    lbl_Status.Text = "Sincronización completada.";
-                    progressBar.Value = 100;
-                    await Task.Delay(500); // Pequeña pausa para mostrar completado
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
+                    System.Diagnostics.Debug.WriteLine(ErrorMessage);
+                    string mensaje = catalogoAnterior
+                        ? "La actualización se interrumpió. Puedes seguir trabajando con el catálogo anterior."
+                        : "No se pudo descargar el catálogo inicial. Comprueba la conexión e inténtalo de nuevo.";
+                    if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        mensaje += "\n\nDetalle: " + ErrorMessage;
+                    MessageBox.Show(this, mensaje, "Actualización del catálogo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
-                else
-                {
-                    ErrorMessage = result.message;
-                    MessageBox.Show($"Error en sincronización: {ErrorMessage}", "Depuración");
-                    this.DialogResult = DialogResult.Cancel;
-                    this.Close();
-                }
+                DialogResult = aplicado ? DialogResult.OK : DialogResult.Cancel;
+                Close();
             }
-            catch (Exception ex)
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (_cancelacion != null && e.CloseReason == CloseReason.UserClosing)
             {
-                ErrorMessage = ex.Message;
-                MessageBox.Show($"Excepción: {ErrorMessage}", "Depuración");
-                this.DialogResult = DialogResult.Cancel;
-                this.Close();
+                e.Cancel = true;
+                _cancelacion.Cancel();
+                lbl_Status.Text = "Cancelando la actualización...";
             }
+            base.OnFormClosing(e);
         }
     }
 }

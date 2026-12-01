@@ -1,4 +1,4 @@
-﻿namespace WindowsFormsApplication1
+namespace WindowsFormsApplication1
 {
 	/// <summary>
 	/// Clase parcial frm_generadorVentana - Parte Designer (generada automáticamente)
@@ -263,16 +263,11 @@
             // cmb_cat1
             // 
             this.cmb_cat1.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cmb_cat1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.cmb_cat1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cmb_cat1.FormattingEnabled = true;
-            this.cmb_cat1.Items.AddRange(new object[] {
-            "Normal",
-            "Europa"});
-            this.cmb_cat1.Location = new System.Drawing.Point(594, 96);
-            this.cmb_cat1.Margin = new System.Windows.Forms.Padding(5);
+            this.cmb_cat1.Location = new System.Drawing.Point(594, 94);
+            this.cmb_cat1.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_cat1.Name = "cmb_cat1";
-            this.cmb_cat1.Size = new System.Drawing.Size(160, 28);
+            this.cmb_cat1.Size = new System.Drawing.Size(160, 33);
             this.cmb_cat1.TabIndex = 49;
             this.cmb_cat1.SelectedIndexChanged += new System.EventHandler(this.cmb_cat1_SelectedIndexChanged);
             // 
@@ -291,26 +286,11 @@
             // cbx_pallets
             // 
             this.cbx_pallets.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cbx_pallets.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.cbx_pallets.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbx_pallets.FormattingEnabled = true;
-            this.cbx_pallets.Items.AddRange(new object[] {
-            "75",
-            "80",
-            "85",
-            "90",
-            "95",
-            "102",
-            "105",
-            "112",
-            "114",
-            "115",
-            "140",
-            "170"});
-            this.cbx_pallets.Location = new System.Drawing.Point(979, 23);
-            this.cbx_pallets.Margin = new System.Windows.Forms.Padding(5);
+            this.cbx_pallets.Location = new System.Drawing.Point(979, 21);
+            this.cbx_pallets.Margin = new System.Windows.Forms.Padding(4);
             this.cbx_pallets.Name = "cbx_pallets";
-            this.cbx_pallets.Size = new System.Drawing.Size(120, 28);
+            this.cbx_pallets.Size = new System.Drawing.Size(120, 33);
             this.cbx_pallets.TabIndex = 52;
             this.cbx_pallets.SelectedIndexChanged += new System.EventHandler(this.cbx_pallets_SelectedIndexChanged);
             // 
@@ -424,12 +404,6 @@
             // 
             this.cmb_titulo2.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmb_titulo2.FormattingEnabled = true;
-            this.cmb_titulo2.Items.AddRange(new object[] {
-            "18 lb - 8,2 kg",
-            "20 lb - 9,1 kg",
-            "16 lb - 7,3 kg",
-            "4,5 kg",
-            "5 kg"});
             this.cmb_titulo2.Location = new System.Drawing.Point(567, 23);
             this.cmb_titulo2.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_titulo2.Name = "cmb_titulo2";
@@ -481,32 +455,6 @@
             // 
             this.cmb_packing.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmb_packing.FormattingEnabled = true;
-            this.cmb_packing.Items.AddRange(new object[] {
-            "120 P. Viña del Cerro                             107131",
-            "122 P. Nantoco                                    107130",
-            "123 P. Las Compuertas                             107132",
-            "124 P. Las Terrazas                               107133",
-            "126 P. Huancara                                   107134",
-            "127 P. Maitencillo                                107135",
-            "128 P. Huancara Terreno                           176837",
-            "129 P. Maitencillo Terreno                        176838",
-            "130 P. Santa Bernardita Terreno                   176839",
-            "131 P. Santa Adriana Terreno                      176840",
-            "132 P. La Compañia Terreno                        176841",
-            "133 P. Las Pintadas Terreno                       176842",
-            "134 P. Viña del Cerro I Terreno                   176855",
-            "135 P. Viña del Cerro II Terreno                  176856",
-            "136 P. Buenos Aires Terreno                       176857",
-            "137 P. Hornitos Terreno                           176858",
-            "138 P. Parcela 15 Terreno                         176861",
-            "139 P. Santa Laura Terreno                        176862",
-            "140 P. Las Compuertas Terreno                     176863",
-            "141 P. El Chile Terreno                           176864",
-            "142 P. La Ballena Terreno                         176865",
-            "143 P. Las Terrazas Terreno                       176867",
-            "144 P. Las Lomas Terreno                          176868",
-            "146 P. Los Pimientos Terreno                      3101432",
-            "147 P. Diaguitas                                  117471"});
             this.cmb_packing.Location = new System.Drawing.Point(584, 60);
             this.cmb_packing.Margin = new System.Windows.Forms.Padding(4);
             this.cmb_packing.Name = "cmb_packing";
@@ -618,7 +566,7 @@
             this.MaximizeBox = false;
             this.Name = "frm_generadorVentana";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "FRUTICOLA Y EXPORTADORA ATACAMA - Temporada 2025/2026";
+            this.Text = "FRUTICOLA Y EXPORTADORA ATACAMA - Temporada 2026/2027";
             this.Load += new System.EventHandler(this.Form1_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pb_etiqueta)).EndInit();
             this.groupBox1.ResumeLayout(false);

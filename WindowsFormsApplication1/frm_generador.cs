@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.ComponentModel;
 using System.Data;
 using System.Data.SQLite;
@@ -10,6 +11,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using LabelKit_2022;
@@ -22,347 +24,110 @@ namespace WindowsFormsApplication1
     [System.ComponentModel.DesignerCategory("Form")]
     public partial class frm_generador : Form
     {
+        private readonly SeguimientoActualizacionesEtiquetas _seguimiento;
         /// <summary>
         /// Constructor del formulario generador PTI
         /// Inicializa todos los componentes visuales del formulario
         /// </summary>
-        public frm_generador()
+        public frm_generador() : this(null)
         {
+        }
+
+        internal frm_generador(SeguimientoActualizacionesEtiquetas seguimiento)
+        {
+            _seguimiento = seguimiento;
             this.InitializeComponent();
+            if (components == null) components = new Container();
+            this.Icon = MarcaAplicacion.Icono;
+            this.AcceptButton = this.button7;
+            SubscribeCatalogUpdates();
+        }
+
+        // ----------------- Handlers y helpers faltantes para que compile el diseñador
+        private void btn_copiar_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                if (this.pb_etiqueta.Image == null)
+                {
+                    MessageBox.Show("No hay una etiqueta generada para copiar.", "Advertencia", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // Copiar la etiqueta tal como se ve (horizontal)
+                Clipboard.SetDataObject(this.pb_etiqueta.Image, true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al copiar la etiqueta: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btn_guardar_Click(object sender, EventArgs e)
+        {
+        }
+
+        private async void Form1_Load(object sender, EventArgs e)
+        {
+            await RecargarCatalogosPtiAsync(comprobarCatalogoLocal: true);
+        }
+
+        private async Task ComprobarCatalogoAnteriorAsync(CancellationToken cancelacion)
+        {
+            // Compatibilidad con bases locales anteriores al orden sincronizado.
+            cancelacion.ThrowIfCancellationRequested();
+            var db = DatabaseManager.Instance;
+            if (db.GetProductoresItems().Count == 0 || db.GetVariedadesItems().Count == 0 ||
+                db.GetVariedadesImprime().Count == 0 || db.GetGTINs().Count == 0 || TrazabilidadVacia(db))
+                await SincronizarDatosDesdeAPI_Interno(mostrarMensaje: false, cancelacion: cancelacion);
+        }
+
+        private static (string PackDate, string YYMMDD) ObtenerFechasPti(string codigo)
+        {
+            var fecha = DB.FechaAgricola.Resolver(codigo);
+            if (!fecha.HasValue)
+                return ("ERROR", "ERROR");
+
+            return (fecha.Value.ToString("MMM dd", CultureInfo.InvariantCulture),
+                    fecha.Value.ToString("yyMMdd", CultureInfo.InvariantCulture));
         }
 
         // Evita re-entradas/duplicados al sincronizar (por eventos o múltiples aperturas)
         private bool _syncInProgress = false;
         private bool _syncMensajeMostrado = false;
 
-        private bool BaseDeDatosTieneDatos()
+
+        // Evita re-entradas de eventos al rebindear combos
+        private bool _updatingCombos = false;
+
+        private string _revisionVisible;
+        private int _revisionEtiqueta;
+        private CancellationTokenSource _cargaCatalogosPti;
+        private bool _recargaCatalogoPendiente;
+
+        private void SubscribeCatalogUpdates()
         {
-            try
+            var cliente = HttpSyncClient.Instance;
+            cliente.CatalogoAplicado += CatalogoAplicado;
+            Disposed += (sender, e) =>
             {
-                var db = DatabaseManager.Instance;
-
-                // Basta con que alguna tabla clave tenga datos para considerar la BD "cargada"
-                var productores = db.GetProductoresItems();
-                if (productores != null && productores.Count > 0) return true;
-
-                var variedades = db.GetVariedadesItems();
-                if (variedades != null && variedades.Count > 0) return true;
-
-                var packings = db.GetPackingItems();
-                if (packings != null && packings.Count > 0) return true;
-
-                return false;
-            }
-            catch
-            {
-                return false;
-            }
+                cliente.CatalogoAplicado -= CatalogoAplicado;
+                _cargaCatalogosPti?.Cancel();
+            };
         }
 
-        // OnShown override removed to avoid nested initialization issues during design-time.
-        // Initialization is performed in Form1_Load which is invoked by the constructor or form events.
-
-        private bool IsDesignMode()
+        private void CatalogoAplicado(object sender, EventArgs e)
         {
-            return LicenseManager.UsageMode == LicenseUsageMode.Designtime || this.DesignMode;
-        }
-
-        // Código de búsqueda de código final: versiones antiguas eliminadas para evitar duplicados.
-
-
-        /// <summary>
-        /// Convierte una fecha agrícola en formato PTI (Produce Traceability Initiative)
-        /// Transforma el formato de fecha interna (MMDD) a formato legible (MMM DD)
-        /// Ejemplos: "0115" -> "Nov 15", "0220" -> "Dec 20"
-        /// </summary>
-        /// <returns>Fecha formateada en formato PTI (Mes abreviado + día)</returns>
-        public string Busca_Fecha_PTI()
-        {
-            string text = this.txt_fecha_agricola.Text.Trim().Substring(0, 2);
-            switch (text)
-            {
-                case "01":
-                    return "Nov " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "02":
-                    return "Dec " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "03":
-                    return "Jan " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "04":
-                    return "Feb " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "05":
-                    return "Mar " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "06":
-                    return "Apr " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "07":
-                    return "May " + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-            }
-            return "ERROR";
-        }
-
-        /// <summary>
-        /// Convierte una fecha agrícola al formato YYMMDD estándar
-        /// Transforma el formato interno (MMDD) agregando el año correspondiente
-        /// Maneja la transición de temporada (Nov-Dic del año anterior, Ene-Mayo del año actual)
-        /// Ejemplos: "0115" -> "251115", "0220" -> "251220", "0310" -> "260110"
-        /// </summary>
-        /// <returns>Fecha en formato YYMMDD (año, mes, día)</returns>
-        public string Busca_Fecha_YYMMDD()
-        {
-            string text = this.txt_fecha_agricola.Text.Trim().Substring(0, 2);
-            switch (text)
-            {
-                case "01":
-                    return "2511" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "02":
-                    return "2512" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "03":
-                    return "2601" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "04":
-                    return "2602" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "05":
-                    return "2603" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "06":
-                    return "2604" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-                case "07":
-                    return "2605" + this.txt_fecha_agricola.Text.Trim().Substring(2, 2);
-            }
-            return "ERROR";
-        }
-
-        /// <summary>
-        /// Evento de validación de tecla presionada en el campo GTIN
-        /// Solo permite la entrada de dígitos, teclas de control y separadores
-        /// FORMATO GTIN: Solo acepta números (0-9)
-        /// PROPÓSITO: Prevenir entrada inválida en tiempo real
-        /// </summary>
-        /// <param name="sender">Control que disparó el evento</param>
-        /// <param name="e">Argumentos con la tecla presionada</param>
-        private void txt_gtin_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            if (char.IsDigit(e.KeyChar))
-            {
-                // Permite dígitos (0-9)
-                e.Handled = false;
-            }
-            else if (char.IsControl(e.KeyChar))
-            {
-                // Permite teclas de control (Backspace, Delete, etc.)
-                e.Handled = false;
-            }
-            else if (char.IsSeparator(e.KeyChar))
-            {
-                // Permite separadores (espacio, tab, etc.)
-                e.Handled = false;
-            }
-            else
-            {
-                // Bloquea cualquier otro carácter
-                e.Handled = true;
-            }
-        }
-
-        /// <summary>
-        /// Evento de carga del formulario
-        /// Inicializa los datos cargando la configuración desde XML y estableciendo valores predeterminados
-        /// </summary>
-        /// <param name="sender">Objeto que disparó el evento</param>
-        /// <param name="e">Argumentos del evento</param>
-        private async void Form1_Load(object sender, EventArgs e)
-        {
-            if (IsDesignMode())
-            {
+            if (IsDisposed || Disposing || !IsHandleCreated)
                 return;
-            }
-            // Carga la configuración desde el archivo XML (si aplica)
-            this.LeerXML();
 
-            // ==========================
-            // SINCRONIZACIÓN (SOLO SI LA BD ESTÁ VACÍA)
-            // Nota: normalmente la app sincroniza en frm_Sincronizacion antes de abrir PTI.
-            // Aquí evitamos re-sincronizar (y borrar datos) cada vez que se abre el formulario.
-            // ==========================
             try
             {
-                if (!BaseDeDatosTieneDatos())
-                {
-                    System.Diagnostics.Debug.WriteLine("[FORM_LOAD] BD vacía, iniciando sincronización desde API...");
-                    await SincronizarDatosDesdeAPI_Interno(mostrarMensaje: true);
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine("[FORM_LOAD] BD ya contiene datos, se omite sincronización automática.");
-                }
+                BeginInvoke(new Action(async () => await RecargarCatalogosPtiAsync(conservar: true)));
             }
-            catch
+            catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated)
             {
-                // si algo falla, seguimos y dejamos que los combos intenten cargar
-            }
-
-            // ==========================
-            // CARGA DE COMBOS DESDE BD
-            // ==========================
-            try
-            {
-                System.Diagnostics.Debug.WriteLine("[FORM_LOAD] Iniciando carga de combos...");
-
-                this.LlenaEmbalaje();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Embalaje cargado: {this.cmb_tipo_embalaje.Items.Count} items");
-
-                this.Llena_Productor();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Productor cargado: {this.cmb_productor.Items.Count} items");
-
-                this.Llena_Variedad();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Variedad cargada: {this.cmb_variedad.Items.Count} items");
-
-                this.Llena_lotes();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Lotes cargados: {this.cmb_lote.Items.Count} items");
-
-                this.Llena_variedad_imprime();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Variedad Imprime cargada: {this.cmb_variedad_Imprime.Items.Count} items");
-
-                this.Llena_GTIN();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] GTIN cargado: {this.cmb_gtin.Items.Count} items");
-
-                this.Llena_Packing();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Packing cargado: {this.cmb_packing.Items.Count} items");
-
-                this.Llena_CategoriaSAG();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] CategoriaSAG cargada: {this.cmb_cat1.Items.Count} items");
-
-                this.Llena_Calibre();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Calibre cargado: {this.cmb_calibre.Items.Count} items");
-
-                this.Llena_Peso();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Peso cargado: {this.cmb_titulo2.Items.Count} items");
-
-                this.Llena_Productos();
-                this.Llena_Colores();
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD] Colores cargados: {this.cmb_titulo1.Items.Count} items");
-
-                RefrescarFiltros();
-                System.Diagnostics.Debug.WriteLine("[FORM_LOAD] Filtros refrescados");
-
-                // DEBUG: Obtener colores desde la API y mostrar en consola
-                // TestColoresDesdeAPI(); // Comentado - No mostrar mensajes de debug
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[FORM_LOAD ERROR] {ex.Message}\n{ex.StackTrace}");
-                MessageBox.Show(this, $"Error al cargar los datos desde la base de datos: {ex.Message}\n\nAsegúrate de que la base de datos esté inicializada correctamente.", "Error de Base de Datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-
-            // Limpia la imagen de vista previa
-            this.pb_etiqueta.Image = null;
-
-            // Establece valores predeterminados SOLO si hay elementos
-            if (this.cmb_titulo2.Items.Count > 0) this.cmb_titulo2.SelectedIndex = 0;
-            if (this.cmb_packing.Items.Count > 0) this.cmb_packing.SelectedIndex = 0;
-            if (this.cmb_cat1.Items.Count > 0) this.cmb_cat1.SelectedIndex = 0;
-        }
-
-
-        /// <summary>
-        /// Evento clic del botón Copiar
-        /// Copia la imagen de la etiqueta generada al portapapeles de Windows
-        /// </summary>
-        /// <param name="sender">Botón que disparó el evento</param>
-        /// <param name="e">Argumentos del evento</param>
-        private void btn_copiar_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                // Copia la imagen del PictureBox al portapapeles
-                Clipboard.SetDataObject(this.pb_etiqueta.Image, true);
-            }
-            catch (Exception)
-            {
-                // Silenciosamente ignora errores de copia
-            }
-        }
-
-        /// <summary>
-        /// Evento clic del botón Imprimir
-        /// Envía la etiqueta generada a una impresora Zebra específica
-        /// Configura el tamaño de papel personalizado y sin márgenes
-        /// </summary>
-        /// <param name="sender">Botón que disparó el evento</param>
-        /// <param name="e">Argumentos del evento</param>
-        private void btn_imprimir_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                // Crea el documento de impresión
-                PrintDocument printDocument = new PrintDocument();
-                // Asigna el manejador del evento de impresión
-                printDocument.PrintPage += this.documentoAimprimir;
-                // Especifica la impresora Zebra
-                printDocument.PrinterSettings.PrinterName = "ZDesigner S4M-203dpi ZPL";
-                // Configura márgenes en cero
-                PageSettings pageSettings = new PageSettings();
-                pageSettings.Margins = new Margins(0, 0, 0, 0);
-                printDocument.DefaultPageSettings.Margins = pageSettings.Margins;
-                // Define tamaño de papel personalizado (315x168 puntos)
-                PaperSize paperSize = new PaperSize("Custom", 315, 168);
-                printDocument.DefaultPageSettings.PaperSize = paperSize;
-                // Ejecuta la impresión
-                printDocument.Print();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Impresion: " + ex.Message);
-            }
-        }
-
-        /// <summary>
-        /// Manejador del evento PrintPage - Renderiza la etiqueta en la página de impresión
-        /// Dibuja la imagen de la etiqueta en las coordenadas (0,0) del área de impresión
-        /// </summary>
-        /// <param name="sender">Objeto PrintDocument que disparó el evento</param>
-        /// <param name="e">Argumentos con el contexto gráfico de impresión</param>
-        private void documentoAimprimir(object sender, PrintPageEventArgs e)
-        {
-            try
-            {
-                // Usa el contexto gráfico de la impresora
-                using (Graphics graphics = e.Graphics)
-                {
-                    // Dibuja la imagen escalada a los márgenes de la página
-                    graphics.DrawImage(this.pb_etiqueta.Image, e.MarginBounds);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Impresion:" + ex.Message);
-            }
-        }
-
-        /// <summary>
-        /// Evento clic del botón Guardar
-        /// Abre un diálogo para guardar la imagen de la etiqueta generada como archivo JPEG
-        /// </summary>
-        /// <param name="sender">Botón que disparó el evento</param>
-        /// <param name="e">Argumentos del evento</param>
-        private void btn_guardar_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                // Muestra el diálogo de guardar archivo
-                if (this.sfd.ShowDialog(this) == DialogResult.OK)
-                {
-                    ImageFormat jpeg = ImageFormat.Jpeg;
-                    try
-                    {
-                        // Guarda la imagen en el formato JPEG
-                        this.pb_etiqueta.Image.Save(this.sfd.FileName, jpeg);
-                    }
-                    catch (Exception)
-                    {
-                        MessageBox.Show(this, "Error al guardar la Imagen", "Error", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-                    }
-                }
-            }
-            catch (Exception)
-            {
+                // El formulario se cerró antes de poder recibir el aviso.
             }
         }
 
@@ -373,67 +138,38 @@ namespace WindowsFormsApplication1
         /// </summary>
         private void LlenaEmbalaje()
         {
-            System.Diagnostics.Debug.WriteLine($"\n[LlenaEmbalaje] ========== INICIO ==========");
-            System.Diagnostics.Debug.WriteLine($"[LlenaEmbalaje] Peso fijo: {this.chb_pesofijo.Checked}");
+            var embalajes = ObtenerEmbalajes(chb_pesofijo.Checked);
+            cmb_tipo_embalaje.DisplayMember = nameof(DB.Item.Dato);
+            cmb_tipo_embalaje.ValueMember = nameof(DB.Item.Id);
+            cmb_tipo_embalaje.DataSource = embalajes;
+            cmb_tipo_embalaje.SelectedIndex = embalajes.Count > 0 ? 0 : -1;
+        }
 
+        private List<DB.Item> ObtenerEmbalajes(bool pesoFijo, DatabaseManager.OrdenCatalogos ordenes = null)
+        {
+            var db = DatabaseManager.Instance;
             List<DB.Item> embalajes;
-
-            // 1) Intento (compatibilidad): usar el método existente del DatabaseManager
             try
             {
-                var db = DatabaseManager.Instance;
-                embalajes = db.GetTipoEmbalajePorPesoFijo(this.chb_pesofijo.Checked);
+                embalajes = db.GetTipoEmbalajePorPesoFijo(pesoFijo, ordenes);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[LlenaEmbalaje] ERROR llamando GetTipoEmbalajePorPesoFijo: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[ObtenerEmbalajes] {ex.Message}");
                 embalajes = new List<DB.Item>();
             }
 
-            // 2) Si viene vacío (o con textos vacíos), hacer consulta segura que usa DATO o DESCRIPCION
-            if (embalajes == null)
-                embalajes = new List<DB.Item>();
-
-            bool todosVacios = embalajes.Count > 0;
-            foreach (var it in embalajes)
+            if (embalajes.Count == 0 || embalajes.All(item => string.IsNullOrWhiteSpace(item?.Dato)))
             {
-                if (it != null && !string.IsNullOrWhiteSpace(it.Dato))
-                {
-                    todosVacios = false;
-                    break;
-                }
-            }
-
-            if (embalajes.Count == 0 || todosVacios)
-            {
-                var listaSegura = GetTipoEmbalajeSeguro(this.chb_pesofijo.Checked);
+                var listaSegura = GetTipoEmbalajeSeguro(pesoFijo);
                 if (listaSegura.Count > 0)
                     embalajes = listaSegura;
             }
 
-            // 3) Fallback final: todos los activos (para no dejar el combo vacío)
             if (embalajes.Count == 0)
                 embalajes = GetTipoEmbalajeActivosSeguro();
 
-            System.Diagnostics.Debug.WriteLine($"[LlenaEmbalaje] Items finales: {embalajes.Count}");
-
-            if (embalajes.Count == 0)
-            {
-                System.Diagnostics.Debug.WriteLine("[LlenaEmbalaje] ⚠️  NO HAY DATOS EN BD (TipoEmbalaje)");
-                System.Diagnostics.Debug.WriteLine("[LlenaEmbalaje] Revisa: sincronización API, endpoint tipo-embalaje/tipo_embalaje y tabla TipoEmbalaje.");
-            }
-            else
-            {
-                foreach (var e in embalajes)
-                    System.Diagnostics.Debug.WriteLine($"[LlenaEmbalaje] ✓ Embalaje: '{e?.Dato}' (ID: {e?.Id})");
-            }
-
-            this.cmb_tipo_embalaje.DisplayMember = "Dato";
-            this.cmb_tipo_embalaje.ValueMember = "Id";
-            this.cmb_tipo_embalaje.DataSource = embalajes;
-            this.cmb_tipo_embalaje.SelectedIndex = embalajes.Count > 0 ? 0 : -1;
-
-            System.Diagnostics.Debug.WriteLine($"[LlenaEmbalaje] ========== FIN ==========\n");
+            return db.OrdenarCatalogo(ordenes, "tipo_embalaje", embalajes, item => item.Id);
         }
 
         /// <summary>
@@ -548,12 +284,14 @@ namespace WindowsFormsApplication1
         // Token: 0x06000118 RID: 280 RVA: 0x00014185 File Offset: 0x00012385
         private void cmb_titulo1_SelectedIndexChanged(object sender, EventArgs e)
         {
-            // cmb_titulo1 es ahora Color - al cambiar color, limpiar vista previa
-            this.pb_etiqueta.Image = null;
+            InvalidarEtiquetaPti();
         }
 
         private void cmb_gtin_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (_cargaCatalogosPti != null) return;
+            InvalidarEtiquetaPti();
+
             System.Diagnostics.Debug.WriteLine("\n[cmb_gtin_SelectedIndexChanged] INICIO");
 
             try
@@ -584,145 +322,201 @@ namespace WindowsFormsApplication1
             }
 
             System.Diagnostics.Debug.WriteLine("[cmb_gtin_SelectedIndexChanged] FIN\n");
-            this.pb_etiqueta.Image = null;
         }
 
         // Token: 0x0600011A RID: 282
         private void cmb_variedad_SelectedIndexChanged(object sender, EventArgs e)
         {
-            this.Llena_lotes();
-            this.Llena_variedad_imprime();
-            RefrescarFiltros();
-            this.pb_etiqueta.Image = null;
+            if (_updatingCombos) return;
+            InvalidarEtiquetaPti();
+
+            try
+            {
+                _updatingCombos = true;
+
+                this.Llena_lotes();
+                this.Llena_variedad_imprime();
+                this.Llena_GTIN();
+                this.RefrescarFiltros();
+            }
+            finally
+            {
+                _updatingCombos = false;
+            }
         }
 
         private void Llena_variedad_imprime()
         {
-            // ==========================
-            // HARDcode (DEJAR COMENTADO)
-            // ==========================
-            // List<frm_generador.Item> list = new List<frm_generador.Item>();
-            // try
-            // {
-            //     if (this.cmb_variedad.Text.ToString() == "ALLISON")
-            //     {
-            //         list.Add(new frm_generador.Item("15 Sheegene 20 - Allison™", 1));
-            //         list.Add(new frm_generador.Item("15 Sheegene 20", 1));
-            //         list.Add(new frm_generador.Item("00 Red Seedless 'Unknown Variety'", 1));
-            //     }
-            //     ...
-            //     this.cmb_variedad_Imprime.DisplayMember = "Name";
-            //     this.cmb_variedad_Imprime.ValueMember = "Value";
-            //     this.cmb_variedad_Imprime.DataSource = list;
-            // }
-            // catch (Exception)
-            // {
-            // }
+            var variedadesImprime = ObtenerVariedadesImprimePti(
+                TryGetSelectedId(cmb_productor), TryGetSelectedId(cmb_variedad), TryGetSelectedId(cmb_lote),
+                chb_pesofijo.Checked);
 
-            // ==========================
-            // DESDE BD (NUEVO)
-            // ==========================
-            var db = DatabaseManager.Instance;
-
-            // Intentamos tomar el Id desde el combo (si está enlazado a Item)
-            int? variedadId = TryGetSelectedId(this.cmb_variedad);
-            // Fallback: resolver por texto si el combo es string
-            if (!variedadId.HasValue)
-                variedadId = db.GetVariedadIdByDato(this.cmb_variedad.Text);
-
-            // Nota: VariedadImprime NO debe filtrarse por peso_fijo -> siempre solicitar sin filtro de peso
-            List<DB.Item> variedadesImprime = db.GetVariedadesImprimePorVariedadYPesoFijo(variedadId, /*pesoFijo*/ false);
-
-            this.cmb_variedad_Imprime.DisplayMember = "Dato";
-            this.cmb_variedad_Imprime.ValueMember = "Id";
-            this.cmb_variedad_Imprime.DataSource = variedadesImprime;
-            this.cmb_variedad_Imprime.SelectedIndex = variedadesImprime.Count > 0 ? 0 : -1;
-
-            System.Diagnostics.Debug.WriteLine($"[Llena_variedad_imprime] variedad_id: {variedadId}, peso_fijo: false (no filtrar), items: {variedadesImprime.Count}");
-
-            // Al cambiar la variedad imprime, refrescamos GTIN
-            this.Llena_GTIN();
+            cmb_variedad_Imprime.DisplayMember = nameof(DB.VariedadImprimeItem.Opcion);
+            cmb_variedad_Imprime.ValueMember = nameof(DB.Item.Id);
+            cmb_variedad_Imprime.DataSource = variedadesImprime;
+            cmb_variedad_Imprime.SelectedIndex = variedadesImprime.Count > 0 ? 0 : -1;
         }
 
+        private List<DB.VariedadImprimeItem> ObtenerVariedadesImprimePti(
+            int? productor, int? variedad, int? lote, bool pesoFijo, DatabaseManager.OrdenCatalogos ordenes = null)
+        {
+            var items = GetVariedadImprimePorSeleccionStrict(productor, variedad, lote, pesoFijo);
+            return DatabaseManager.Instance.OrdenarCatalogo(ordenes, "variedad_imprime", items, item => item.Id, "pti", variedad);
+        }
 
         private void Llena_GTIN()
         {
-            var db = DatabaseManager.Instance;
-
-            // ✅ OJO: el filtro sale de Variedad Imprime (NO del combo GTIN)
-            int? variedadImprimeId = TryGetSelectedId(this.cmb_variedad_Imprime);
-            if (!variedadImprimeId.HasValue)
-                variedadImprimeId = db.GetVariedadImprimeIdByDato(this.cmb_variedad_Imprime.Text);
-
-            // Trae GTIN por (VariedadImprime + PesoFijo).
-            // Si no hay relaciones en tabla intermedia, hace fallback a GTIN por peso_fijo.
-            List<DB.GTINItem> gtins = db.GetGTINsPorVariedadImprimeYPesoFijo(variedadImprimeId, this.chb_pesofijo.Checked);
-
-            System.Diagnostics.Debug.WriteLine($"[Llena_GTIN] variedad_imprime_id: {variedadImprimeId}, peso_fijo: {this.chb_pesofijo.Checked}, items: {gtins.Count}");
-            if (gtins.Count == 0)
-            {
-                System.Diagnostics.Debug.WriteLine("[Llena_GTIN] ⚠️ No hay GTIN para los filtros actuales");
-            }
-
-            this.cmb_gtin.DisplayMember = "Gtin";
-            this.cmb_gtin.ValueMember = "Id";
-            this.cmb_gtin.DataSource = gtins;
-            this.cmb_gtin.SelectedIndex = gtins.Count > 0 ? 0 : -1;
-
-            // Mantener estado consistente para PLU/cod_bolsa en la generación
+            var gtins = ObtenerGtinsPti(TryGetSelectedId(cmb_variedad_Imprime), chb_pesofijo.Checked);
+            cmb_gtin.DisplayMember = nameof(DB.GTINItem.Gtin);
+            cmb_gtin.ValueMember = nameof(DB.GTINItem.Id);
+            cmb_gtin.DataSource = gtins;
+            cmb_gtin.SelectedIndex = gtins.Count > 0 ? 0 : -1;
             _gtinSeleccionado = gtins.Count > 0 ? gtins[0] : null;
-            if (_gtinSeleccionado != null)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Llena_GTIN] ✓ Inicializado GTIN={_gtinSeleccionado.Gtin}, PLU={_gtinSeleccionado.Plu}, Bag={_gtinSeleccionado.CodBolsa}");
-            }
         }
 
-        private void button7_Click(object sender, EventArgs e)
+        private List<DB.GTINItem> ObtenerGtinsPti(int? variedadImprime, bool pesoFijo,
+            DatabaseManager.OrdenCatalogos ordenes = null)
         {
+            var items = GetGTINsPorVariedadImprimeStrict(variedadImprime, pesoFijo);
+            return DatabaseManager.Instance.OrdenarCatalogo(ordenes, "gtin", items, item => item.Id, variedadImprime, pesoFijo ? 1 : 0);
+        }
+
+        private async void button7_Click(object sender, EventArgs e)
+        {
+            if (_cargaCatalogosPti != null) return;
+
+            string revision = HttpSyncClient.Instance.RevisionCatalogoAplicada;
+            if (_revisionVisible != revision)
+            {
+                await RecargarCatalogosPtiAsync(conservar: true);
+                return;
+            }
+            InvalidarEtiquetaPti();
+            int revisionEtiqueta = _revisionEtiqueta;
+            string fechaAgricola = txt_fecha_agricola.Text.Trim();
+
             // Validar que todos los campos necesarios estén seleccionados
             if (this.cmb_productor.SelectedItem == null ||
                 this.cmb_variedad.SelectedItem == null ||
                 this.cmb_lote.SelectedItem == null ||
-                this.cmb_variedad_Imprime.SelectedItem == null ||
-                this.cmb_gtin.SelectedItem == null ||
+                !(this.cmb_variedad_Imprime.SelectedItem is DB.VariedadImprimeItem variedadImprime) ||
+                !(this.cmb_gtin.SelectedItem is DB.GTINItem gtinSeleccionado) ||
+                this.cbx_sdp.SelectedItem == null ||
                 this.cmb_tipo_embalaje.SelectedItem == null ||
                 this.cmb_titulo2.SelectedItem == null ||
                 this.cmb_packing.SelectedItem == null ||
                 this.cmb_cat1.SelectedItem == null ||
                 this.cmb_calibre.SelectedItem == null ||
                 this.cmb_titulo1.SelectedItem == null ||
-                string.IsNullOrWhiteSpace(this.txt_fecha_agricola.Text) ||
                 string.IsNullOrWhiteSpace(this.txt_linea.Text))
             {
                 MessageBox.Show("Por favor, complete todos los campos requeridos antes de generar la etiqueta.", "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // ============================
-            // PASO 3: Validar FechaAgrícola/Línea
-            // ============================
-            var fa = txt_fecha_agricola.Text.Trim();
+            if (!(GetCspSeleccionado() > 0))
+            {
+                MessageBox.Show("Selecciona un packing con CSP registrado.", "Falta CSP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (fechaAgricola.Length != 4)
+            {
+                MessageBox.Show("Favor ingresar Fecha Agrícola de 4 caracteres.", "Fecha inválida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             var li = txt_linea.Text.Trim();
 
-            if (fa.Length != 4)
+            if (li.Length != 2)
             {
-                MessageBox.Show("Fecha Agrícola debe tener 4 dígitos (MMDD).");
-                return;
-            }
-            if (li.Length < 2)
-            {
-                MessageBox.Show("Línea debe tener al menos 2 caracteres.");
+                MessageBox.Show("Línea debe tener exactamente 2 caracteres.", "Línea inválida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // Generar la etiqueta
+            string rawGtin = (gtinSeleccionado.Gtin ?? "").Trim();
+            if (!Regex.IsMatch(rawGtin, @"\A(?:[0-9]{1,14}|[0-9]{13}K)\z"))
+            {
+                MessageBox.Show("Selecciona un GTIN numérico de hasta 14 dígitos o un código de catálogo de 13 dígitos terminado en K.", "GTIN inválido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Recopilar TODOS los datos de UI ANTES de entrar al hilo secundario
             try
             {
-                this.pb_etiqueta.Image = this.GenerarEtiquetaPTI();
+                System.Diagnostics.Debug.WriteLine("[button7_Click] Recopilando datos de UI...");
+                int packingId = TryGetSelectedId(cmb_packing) ?? 0;
+                var origen = ObtenerUbicacionDesdeSQLite(packingId);
+                if (new[] { origen.region, origen.provincia, origen.comuna, origen.ggn, origen.gln }.Any(string.IsNullOrWhiteSpace))
+                {
+                    MessageBox.Show("Completa la ubicación, GGN y GLN del packing en el portal y sincroniza el catálogo.",
+                        "Falta el origen del packing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                var embalaje = cmb_tipo_embalaje.Text.Trim();
+                int? embalajeId = TryGetSelectedId(cmb_tipo_embalaje);
+                bool incluyeCodigoBolsa = IncluyeCodigoBolsaPti(embalaje);
+                var codigoBolsa = incluyeCodigoBolsa
+                    ? DatabaseManager.Instance.ResolverCodigoBolsa(gtinSeleccionado.Id,
+                        embalajeId, variedadImprime.Id)
+                    : "";
+                if (incluyeCodigoBolsa && string.IsNullOrEmpty(codigoBolsa)
+                    && !DatabaseManager.Instance.OmitirCodigoBolsa(embalajeId))
+                {
+                    MessageBox.Show("Falta un código de bolsa para este embalaje y variedad. La vista previa quedará sin la barra inferior.",
+                        "Falta código de bolsa", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+
+                // Capturar datos de controles UI en el hilo principal (CRÍTICO)
+                var uiData = new
+                {
+                    FechaAgricola = fechaAgricola,
+                    Linea = li,
+                    LoteTxt = cmb_lote.Text.Trim(),
+                    ProductorDato = cmb_productor.Text.Trim(),
+                    ProductorId = TryGetSelectedId(cmb_productor) ?? 0,
+                    VariedadImpDato = variedadImprime.Dato.Trim(),
+                    VariedadImpId = variedadImprime.Id,
+                    EspecieColor = cmb_titulo1.Text.Trim(),
+                    PesoNeto = cmb_titulo2.Text.Trim(),
+                    Calibre = cmb_calibre.Text.Trim(),
+                    TipoEmb = embalaje,
+                    Sdp = cbx_sdp.Text.Trim(),
+                    PackingId = packingId,
+                    Ubicacion = $"{origen.region}, {origen.provincia}, {origen.comuna}",
+                    Ggn = "GGN: " + origen.ggn,
+                    Gln = "GLN: " + origen.gln,
+                    CspSeleccionado = GetCspSeleccionado(),
+                    Gtin = rawGtin,
+                    Plu = gtinSeleccionado.Plu ?? "",
+                    CodigoBolsa = codigoBolsa,
+                    EsPesoFijo = chb_pesofijo.Checked,
+                    TxtDate = txt_date.Text.Trim()
+                };
+
+                // AHORA sí generar en hilo secundario (sin acceso a UI)
+                System.Diagnostics.Debug.WriteLine("[button7_Click] Generando etiqueta en hilo de fondo...");
+                Bitmap etiqueta = await Task.Run(() => GenerarEtiquetaPTI_Optimizado(uiData));
+
+                // Asignar resultado en el hilo UI (thread-safe con await)
+                if (!IsDisposed && !Disposing && revisionEtiqueta == _revisionEtiqueta
+                    && revision == HttpSyncClient.Instance.RevisionCatalogoAplicada)
+                {
+                    this.pb_etiqueta.Image = etiqueta;
+                    if (etiqueta != null && ObtenerFechasPti(fechaAgricola).PackDate != "ERROR")
+                        _seguimiento?.RegistrarGeneracion("pti");
+                    System.Diagnostics.Debug.WriteLine("[button7_Click] ✓ Etiqueta generada exitosamente");
+                }
+                else
+                {
+                    etiqueta?.Dispose();
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error al generar la etiqueta: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                System.Diagnostics.Debug.WriteLine($"[button7_Click ERROR] {ex.Message}\n{ex.StackTrace}");
+                if (!IsDisposed && !Disposing && revisionEtiqueta == _revisionEtiqueta)
+                    MessageBox.Show("Error al generar la etiqueta: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -759,47 +553,62 @@ namespace WindowsFormsApplication1
         }
         private void cmb_packing_SelectedIndexChanged(object sender, EventArgs e)
         {
-            // Actualiza el CSP (código packing) en base al valor seleccionado.
-            // Importante: el combo puede venir con formato "Nombre .... 176864" (hardcode) o desde BD.
+            if (_cargaCatalogosPti != null) return;
+            InvalidarEtiquetaPti();
+
             ActualizarCspDesdePacking();
-            this.pb_etiqueta.Image = null;
         }
 
-        private void txt_fecha_agricola_TextChanged(object sender, EventArgs e)
+        private void InvalidarEtiquetaPti()
         {
-            // Implementar lógica si es necesario
+            _revisionEtiqueta++;
+            var imagenAnterior = pb_etiqueta.Image;
+            pb_etiqueta.Image = null;
+            imagenAnterior?.Dispose();
         }
 
-        private void txt_linea_TextChanged(object sender, EventArgs e)
+        private void DatosEtiquetaPtiCambiados(object sender, EventArgs e)
         {
-            // Implementar lógica si es necesario
-        }
-
-        private void cmb_tipo_embalaje_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            // Implementar lógica si es necesario
-        }
-
-        private void cmb_titulo2_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            // Implementar lógica si es necesario
+            InvalidarEtiquetaPti();
         }
 
         private void chb_pesofijo_CheckedChanged(object sender, EventArgs e)
         {
-            // Al cambiar el modo (peso fijo / variable) se refrescan los combos dependientes
-            this.LlenaEmbalaje();
-            this.Llena_variedad_imprime();
-            this.Llena_GTIN();
-            this.RefrescarFiltros(); // Refrescar colores según peso_fijo
-            this.pb_etiqueta.Image = null;
+            if (_updatingCombos) return;
+            InvalidarEtiquetaPti();
+
+            try
+            {
+                _updatingCombos = true;
+
+                // Peso fijo afecta: embalaje, variedad imprime (por GTIN) y GTIN
+                this.LlenaEmbalaje();
+                this.Llena_variedad_imprime();
+                this.Llena_GTIN();
+                this.RefrescarFiltros();
+            }
+            finally
+            {
+                _updatingCombos = false;
+            }
         }
 
 
         private void cmb_variedad_Imprime_SelectedIndexChanged(object sender, EventArgs e)
         {
-            this.Llena_GTIN();
-            this.pb_etiqueta.Image = null;
+            if (_updatingCombos) return;
+            InvalidarEtiquetaPti();
+
+            try
+            {
+                _updatingCombos = true;
+                this.Llena_GTIN();
+                this.RefrescarFiltros();
+            }
+            finally
+            {
+                _updatingCombos = false;
+            }
         }
 
 
@@ -810,25 +619,43 @@ namespace WindowsFormsApplication1
 
         private void cmb_lote_SelectedIndexChanged(object sender, EventArgs e)
         {
-            RefrescarFiltros();
-            this.pb_etiqueta.Image = null;
+            if (_updatingCombos) return;
+            InvalidarEtiquetaPti();
+
+            try
+            {
+                _updatingCombos = true;
+
+                this.Llena_variedad_imprime();
+                this.Llena_GTIN();
+                this.RefrescarFiltros();
+            }
+            finally
+            {
+                _updatingCombos = false;
+            }
         }
 
         private void cmb_productor_SelectedIndexChanged(object sender, EventArgs e)
         {
-            RefrescarFiltros();
-            this.pb_etiqueta.Image = null;
-        }
+            if (_updatingCombos) return;
+            InvalidarEtiquetaPti();
 
-        private void cmb_sdp_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            RefrescarFiltros();
-            this.pb_etiqueta.Image = null;
-        }
+            try
+            {
+                _updatingCombos = true;
 
-        private void cmb_calibre_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            // Implementar lógica si es necesario
+                // Productor define el universo enlazado (Trazabilidad)
+                this.Llena_Variedad();
+                this.Llena_lotes();
+                this.Llena_variedad_imprime();
+                this.Llena_GTIN();
+                this.RefrescarFiltros();
+            }
+            finally
+            {
+                _updatingCombos = false;
+            }
         }
 
 
@@ -845,131 +672,70 @@ namespace WindowsFormsApplication1
         public DB.GTINItem GetGTINSeleccionado() => _gtinSeleccionado;
 
         /// <summary>
-        /// Llena el combo de Packing. Si hay datos en SQLite, los usa.
-        /// Si no hay datos o falla la consulta, deja el hardcode del Designer.
+        /// Verifica si la tabla Trazabilidad está vacía o no tiene datos con color real.
+        /// Se usa para forzar re-sincronización después de la migración que agregó la columna color.
         /// </summary>
-        private void Llena_Packing()
+        private bool TrazabilidadVacia(DatabaseManager db)
         {
             try
             {
-                var db = DatabaseManager.Instance;
-                var packings = db.GetPackingItems(); // List<DatabaseManager.Item> (Id, Dato)
-                if (packings == null) packings = new List<DB.Item>();
-
-                // Normalizar texto: quitar sufijo 'CSP:xxxxx' si está presente
-                var cleaned = new List<DB.Item>();
-                foreach (var p in packings)
+                using (var conn = db.GetConnection())
                 {
-                    string dato = p?.Dato ?? "";
-                    try
+                    conn.Open();
+                    using (var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Trazabilidad", conn))
                     {
-                        int idx = dato.IndexOf("CSP:", StringComparison.OrdinalIgnoreCase);
-                        if (idx >= 0)
-                            dato = dato.Substring(0, idx).Trim();
+                        var count = Convert.ToInt64(cmd.ExecuteScalar());
+                        if (count == 0) return true;
                     }
-                    catch { }
-                    cleaned.Add(new DB.Item(dato, p?.Id ?? 0));
+                    // Si hay filas pero todas tienen color=0, también necesita re-sync
+                    using (var cmd = new SQLiteCommand("SELECT COUNT(*) FROM Trazabilidad WHERE color > 0", conn))
+                    {
+                        var countConColor = Convert.ToInt64(cmd.ExecuteScalar());
+                        return countConColor == 0;
+                    }
                 }
-
-                // Siempre bindear para eliminar hardcode del Designer (aunque venga vacío)
-                BindCombo(this.cmb_packing, cleaned);
             }
-            catch
-            {
-                // Si falla la consulta, al menos limpiar el hardcode
-                BindCombo(this.cmb_packing, new List<DB.Item>());
-            }
-
-            // Siempre intenta obtener el CSP desde lo seleccionado (BD o hardcode)
-            ActualizarCspDesdePacking();
+            catch { return true; }
         }
 
-        /// <summary>
-        /// Actualiza el CSP seleccionado usando:
-        /// 1) Si el combo viene desde BD: parsea CSP desde el texto si está pegado.
-        /// 2) Si viene hardcode: toma el último token numérico.
-        /// Nota: si ya separaste CSP en DB y lo traes como campo, lo ideal es mapearlo
-        /// en el DataSource a un objeto que contenga Csp directamente.
-        /// </summary>
+        private List<DB.Item> ObtenerPackings(DatabaseManager.OrdenCatalogos ordenes)
+        {
+            try
+            {
+                return DatabaseManager.Instance.GetPackingItems(mostrarCodigoSector: true, ordenes: ordenes, mostrarCsp: false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ObtenerPackings] {ex.Message}");
+                return new List<DB.Item>();
+            }
+        }
+
         private void ActualizarCspDesdePacking()
         {
-            try
-            {
-                int? packingId = TryGetSelectedId(this.cmb_packing);
-                if (packingId.HasValue)
-                {
-                    var cspDb = DatabaseManager.Instance.GetCspByPackingId(packingId.Value);
-                    if (cspDb.HasValue)
-                    {
-                        _cspSeleccionado = cspDb.Value;
-                        return;
-                    }
-                }
-            }
-            catch
-            {
-                // seguimos con fallback textual
-            }
-
-            // Fallback (hardcode o texto libre)
-            _cspSeleccionado = ExtraerCspDesdeTexto(this.cmb_packing.Text);
-        }
-
-        private long? ExtraerCspDesdeTexto(string s)
-        {
-            if (string.IsNullOrWhiteSpace(s)) return null;
-            var parts = s.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return null;
-
-            // último token
-            if (long.TryParse(parts[parts.Length - 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var csp))
-                return csp;
-
-            return null;
+            int? packingId = TryGetSelectedId(cmb_packing);
+            _cspSeleccionado = packingId.HasValue ? DatabaseManager.Instance.GetCspByPackingId(packingId.Value) : null;
         }
 
         // =====================================================
         // SDP + Color (filtrados por Trazabilidad)
         // =====================================================
-        /// <summary>
-        /// Refresca SdP, Color y Producto según Productor/Variedad/Lote.
-        /// Si no hay trazabilidad, hace fallback a listas completas activas.
-        /// </summary>
         private void RefrescarFiltros()
         {
             try
             {
-                var db = DatabaseManager.Instance;
+                int? productorId = TryGetSelectedId(cmb_productor);
+                int? variedadId = TryGetSelectedId(cmb_variedad);
+                int? loteId = TryGetSelectedId(cmb_lote);
+                int? variedadImprimeId = TryGetSelectedId(cmb_variedad_Imprime);
 
-                int? productorId = TryGetSelectedId(this.cmb_productor);
-                int? variedadId = TryGetSelectedId(this.cmb_variedad);
-                int? loteId = TryGetSelectedId(this.cmb_lote);
-                int? variedadImprimeId = TryGetSelectedId(this.cmb_variedad_Imprime);
-
-                // SdP filtrado por trazabilidad
-                var sdps = db.GetSDPsPorSeleccion(productorId, variedadId, loteId, variedadImprimeId);
-                if (sdps == null || sdps.Count == 0)
-                    sdps = GetAllSdpsFromDb();
-                BindCombo(this.cbx_sdp, sdps);
-                this.cbx_sdp.Enabled = false;
-
-                // Color filtrado por trazabilidad
-                var colores = db.GetColoresPorSeleccion(productorId, variedadId, loteId, this.chb_pesofijo.Checked, variedadImprimeId);
-                if (colores == null || colores.Count == 0)
-                    colores = GetAllColoresFromDb();
-                BindCombo(this.cmb_titulo1, colores);
-                this.cmb_titulo1.Enabled = false;
-
-                System.Diagnostics.Debug.WriteLine($"[RefrescarFiltros] SdP: {sdps?.Count ?? 0}, Colores: {colores?.Count ?? 0}");
-
-                // Como el Designer no tiene evento para cbx_sdp, lo enganchamos aquí
-                this.cbx_sdp.SelectedIndexChanged -= CbxSdpChanged_Data;
-                this.cbx_sdp.SelectedIndexChanged += CbxSdpChanged_Data;
+                var sdps = ObtenerSdpsPti(productorId, variedadId, loteId, variedadImprimeId);
+                EnlazarCatalogo(cbx_sdp, SeleccionarCatalogo(sdps, null, item => item.Id));
+                Llena_Colores();
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[RefrescarFiltros ERROR] {ex.Message}");
-                // si falla, no cortamos el flujo del usuario
             }
         }
 
@@ -1035,37 +801,13 @@ namespace WindowsFormsApplication1
             return result;
         }
 
-        private void CbxSdpChanged_Data(object sender, EventArgs e)
-        {
-            RefrescarFiltros();
-            this.pb_etiqueta.Image = null;
-        }
-
         // =====================================================
-        // Métodos que Form1_Load llama y faltaban
+        // Sincronización y Caché de Datos
         // =====================================================
-        private void Llena_CategoriaSAG()
-        {
-            var db = DatabaseManager.Instance;
-            BindCombo(this.cmb_cat1, db.GetCategoriaSAGItems());
-        }
-
-        private void Llena_Calibre()
-        {
-            var db = DatabaseManager.Instance;
-            BindCombo(this.cmb_calibre, db.GetCalibresItems());
-        }
-
-        private void Llena_Peso()
-        {
-            var db = DatabaseManager.Instance;
-            BindCombo(this.cmb_titulo2, db.GetPesoItems());
-        }
-
         /// <summary>
         ///
         /// </summary>
-        private async Task<bool> SincronizarDatosDesdeAPI_Interno(bool mostrarMensaje)
+        private async Task<bool> SincronizarDatosDesdeAPI_Interno(bool mostrarMensaje, CancellationToken cancelacion = default)
         {
             if (_syncInProgress) return false;
             _syncInProgress = true;
@@ -1078,7 +820,7 @@ namespace WindowsFormsApplication1
                     System.Diagnostics.Debug.WriteLine($"[SYNC] {report.percentage}% - {report.message}");
                 });
 
-                var (success, message) = await httpClient.SincronizarTodoAsync(progress);
+                var (success, message) = await httpClient.SincronizarTodoAsync(progress, cancelacion);
 
                 if (success)
                 {
@@ -1095,17 +837,23 @@ namespace WindowsFormsApplication1
                         );
                     }
 
+                    // Forzar GC después de sincronización masiva
+                    GC.Collect(0, GCCollectionMode.Optimized);
+                    GC.WaitForPendingFinalizers();
+
                     return true;
                 }
 
                 System.Diagnostics.Debug.WriteLine($"[SYNC] ✗ Error: {message}");
-                MessageBox.Show($"Error en sincronización:\n{message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (mostrarMensaje)
+                    MessageBox.Show($"Error en sincronización:\n{message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[SYNC ERROR] {ex.Message}");
-                MessageBox.Show($"Error al sincronizar:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (mostrarMensaje)
+                    MessageBox.Show($"Error al sincronizar:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             finally
@@ -1116,113 +864,234 @@ namespace WindowsFormsApplication1
 
         public async void SincronizarDatosDesdeAPI()
         {
-            // Mantener firma original por compatibilidad
-            bool ok = await SincronizarDatosDesdeAPI_Interno(mostrarMensaje: true);
-            if (ok)
-            {
-                // Recargar todos los combos después de sincronizar
-                RecargarTodosCombos();
-            }
+            await SincronizarDatosDesdeAPI_Interno(mostrarMensaje: true);
         }
 
-        private void RecargarTodosCombos()
+        private async Task RecargarCatalogosPtiAsync(bool conservar = false, bool comprobarCatalogoLocal = false)
         {
-            try
+            if (IsDisposed || Disposing) return;
+            if (_cargaCatalogosPti != null)
             {
-                System.Diagnostics.Debug.WriteLine("[RELOAD] Recargando todos los combos...");
-
-                this.LlenaEmbalaje();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Embalaje: {this.cmb_tipo_embalaje.Items.Count} items");
-
-                this.Llena_Productor();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Productor: {this.cmb_productor.Items.Count} items");
-
-                this.Llena_Variedad();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Variedad: {this.cmb_variedad.Items.Count} items");
-
-                this.Llena_lotes();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Lotes: {this.cmb_lote.Items.Count} items");
-
-                this.Llena_variedad_imprime();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Variedad Imprime: {this.cmb_variedad_Imprime.Items.Count} items");
-
-                this.Llena_GTIN();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] GTIN: {this.cmb_gtin.Items.Count} items");
-
-                this.Llena_Packing();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Packing: {this.cmb_packing.Items.Count} items");
-
-                this.Llena_CategoriaSAG();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] CategoriaSAG: {this.cmb_cat1.Items.Count} items");
-
-                this.Llena_Calibre();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Calibre: {this.cmb_calibre.Items.Count} items");
-
-                this.Llena_Peso();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Peso: {this.cmb_titulo2.Items.Count} items");
-
-                this.Llena_Colores();
-                System.Diagnostics.Debug.WriteLine($"[RELOAD] Colores: {this.cmb_titulo1.Items.Count} items");
-
-                RefrescarFiltros();
-                System.Diagnostics.Debug.WriteLine("[RELOAD] ✓ Recarga completada");
+                _recargaCatalogoPendiente = true;
+                return;
             }
-            catch (Exception ex)
+
+            string titulo = groupBox1.Text;
+            bool datosHabilitados = groupBox1.Enabled;
+            bool generarHabilitado = button7.Enabled;
+            using (var cancelacion = new CancellationTokenSource())
             {
-                System.Diagnostics.Debug.WriteLine($"[RELOAD ERROR] {ex.Message}");
-            }
-        }
-
-        private void Llena_Productos()
-        {
-            // Productos ahora se cargan desde RefrescarFiltros()
-            // Esta función se mantiene para compatibilidad pero cmb_titulo1 ahora usa colores
-        }
-
-        private void Llena_Colores()
-        {
-            try
-            {
-                var db = DatabaseManager.Instance;
-                var colores = db.GetColoresItems();
-                System.Diagnostics.Debug.WriteLine($"[Llena_Colores] Colores cargados desde BD: {colores?.Count ?? 0}");
-
-                if (colores == null || colores.Count == 0)
+                _cargaCatalogosPti = cancelacion;
+                try
                 {
-                    System.Diagnostics.Debug.WriteLine("[Llena_Colores] No hay colores en BD, intentando desde fallback...");
-                    colores = GetAllColoresFromDb();
-                    System.Diagnostics.Debug.WriteLine($"[Llena_Colores] Colores desde fallback: {colores?.Count ?? 0}");
+                    var seleccion = CapturarSeleccionPti(conservar);
+                    InvalidarEtiquetaPti();
+                    groupBox1.Text = "Cargando catálogos de PTI…";
+                    groupBox1.Enabled = false;
+                    button7.Enabled = false;
+
+                    while (!cancelacion.IsCancellationRequested)
+                    {
+                        _recargaCatalogoPendiente = false;
+                        var datos = await Task.Run(
+                            () => LeerCatalogosPtiAsync(seleccion, comprobarCatalogoLocal, cancelacion.Token),
+                            cancelacion.Token);
+                        comprobarCatalogoLocal = false;
+
+                        if (cancelacion.IsCancellationRequested || IsDisposed || Disposing) return;
+                        if (_recargaCatalogoPendiente || datos == null)
+                            continue;
+
+                        AplicarCatalogosPti(datos);
+                        return;
+                    }
                 }
-
-                // cmb_titulo1 es ahora la lista de colores, mantener cmb_color vacío o usar para otros propósitos
-                BindCombo(this.cmb_titulo1, colores);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[ERROR Llena_Colores] {ex.Message}");
-                MessageBox.Show($"Error al cargar colores: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                catch (OperationCanceledException) when (cancelacion.IsCancellationRequested)
+                {
+                }
+                catch (Exception ex)
+                {
+                    _revisionVisible = null;
+                    System.Diagnostics.Debug.WriteLine($"[RecargarCatalogosPti] {ex}");
+                    if (!IsDisposed && !Disposing)
+                        MessageBox.Show(this, "No se pudieron cargar los catálogos de PTI. Presiona Generar para volver a intentar.",
+                            "Catálogos de PTI", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                finally
+                {
+                    _cargaCatalogosPti = null;
+                    if (!IsDisposed && !Disposing)
+                    {
+                        groupBox1.Text = titulo;
+                        groupBox1.Enabled = datosHabilitados;
+                        button7.Enabled = generarHabilitado;
+                    }
+                }
             }
         }
 
-        private void Llena_lotes()
+        private SeleccionPti CapturarSeleccionPti(bool conservar)
         {
+            var seleccion = new SeleccionPti { PesoFijo = chb_pesofijo.Checked };
+            if (!conservar)
+                return seleccion;
+
+            seleccion.Embalaje = TryGetSelectedId(cmb_tipo_embalaje);
+            seleccion.Productor = TryGetSelectedId(cmb_productor);
+            seleccion.Variedad = TryGetSelectedId(cmb_variedad);
+            seleccion.Lote = TryGetSelectedId(cmb_lote);
+            seleccion.VariedadImprime = TryGetSelectedId(cmb_variedad_Imprime);
+            seleccion.Gtin = TryGetSelectedId(cmb_gtin);
+            seleccion.Packing = TryGetSelectedId(cmb_packing);
+            seleccion.Categoria = TryGetSelectedId(cmb_cat1);
+            seleccion.Calibre = TryGetSelectedId(cmb_calibre);
+            seleccion.Peso = TryGetSelectedId(cmb_titulo2);
+            seleccion.Color = TryGetSelectedId(cmb_titulo1);
+            return seleccion;
+        }
+
+        private async Task<CatalogosPti> LeerCatalogosPtiAsync(
+            SeleccionPti seleccion, bool comprobarCatalogoLocal, CancellationToken cancelacion)
+        {
+            cancelacion.ThrowIfCancellationRequested();
             var db = DatabaseManager.Instance;
-            int? variedadId = TryGetSelectedId(this.cmb_variedad);
+            var sincronizacion = HttpSyncClient.Instance;
+            string revision = sincronizacion.RevisionCatalogoAplicada;
+            var ordenes = db.LeerOrdenCatalogos();
+            if (comprobarCatalogoLocal && !ordenes.Guardado)
+            {
+                await ComprobarCatalogoAnteriorAsync(cancelacion).ConfigureAwait(false);
+                cancelacion.ThrowIfCancellationRequested();
+                revision = sincronizacion.RevisionCatalogoAplicada;
+                ordenes = db.LeerOrdenCatalogos();
+            }
 
-            var lotes = variedadId.HasValue
-                ? db.GetLotePorVariedad(variedadId.Value)
-                : db.GetLotesItems();
+            Func<DB.Item, int> idItem = item => item.Id;
+            var datos = new CatalogosPti { Revision = revision };
+            datos.Embalajes = SeleccionarCatalogo(ObtenerEmbalajes(seleccion.PesoFijo, ordenes), seleccion.Embalaje, idItem);
+            datos.Productores = SeleccionarCatalogo(
+                db.GetProductoresItems(ordenes, mostrarCsg: true), seleccion.Productor, idItem);
+            int? productor = datos.Productores.Id;
+            datos.Variedades = SeleccionarCatalogo(ObtenerVariedadesPti(productor, ordenes), seleccion.Variedad, idItem);
+            int? variedad = datos.Variedades.Id;
+            datos.Lotes = SeleccionarCatalogo(ObtenerLotesPti(productor, variedad, ordenes), seleccion.Lote, idItem);
+            int? lote = datos.Lotes.Id;
 
-            BindCombo(this.cmb_lote, lotes);
+            cancelacion.ThrowIfCancellationRequested();
+            datos.VariedadesImprime = SeleccionarCatalogo(
+                ObtenerVariedadesImprimePti(productor, variedad, lote, seleccion.PesoFijo, ordenes),
+                seleccion.VariedadImprime, item => item.Id);
+            int? variedadImprime = datos.VariedadesImprime.Id;
+            datos.Gtins = SeleccionarCatalogo(ObtenerGtinsPti(variedadImprime, seleccion.PesoFijo, ordenes),
+                seleccion.Gtin, item => item.Id);
+            datos.Sdps = SeleccionarCatalogo(
+                ObtenerSdpsPti(productor, variedad, lote, variedadImprime, ordenes), null, idItem);
+            datos.Colores = SeleccionarCatalogo(ObtenerColoresPti(productor, variedad, lote, variedadImprime, datos.Sdps.Id, ordenes),
+                seleccion.Color, idItem);
+
+            cancelacion.ThrowIfCancellationRequested();
+            datos.Packings = SeleccionarCatalogo(ObtenerPackings(ordenes), seleccion.Packing, idItem);
+            datos.Csp = datos.Packings.Id.HasValue ? db.GetCspByPackingId(datos.Packings.Id.Value) : null;
+            datos.Categorias = SeleccionarCatalogo(db.GetCategoriaSAGItems(ordenes), seleccion.Categoria, idItem);
+            datos.Calibres = SeleccionarCatalogo(db.GetCalibresItems(ordenes), seleccion.Calibre, idItem);
+            datos.Pesos = SeleccionarCatalogo(db.GetPesoItems(ordenes), seleccion.Peso, idItem);
+
+            // Si cambia la revisión durante la lectura, volver a consultar todos los cuadros.
+            return revision == sincronizacion.RevisionCatalogoAplicada ? datos : null;
         }
 
-        // =====================================================
-        // Lectura XML (si aún aplica)
-        // =====================================================
-        private void LeerXML()
+        private void AplicarCatalogosPti(CatalogosPti datos)
         {
-            // Si aún usas XML para otras configuraciones, déjalo aquí.
-            // Por ahora lo mantenemos vacío porque la mayoría de combos vienen desde BD.
+            _updatingCombos = true;
+            groupBox1.SuspendLayout();
+            try
+            {
+                EnlazarCatalogo(cmb_tipo_embalaje, datos.Embalajes);
+                EnlazarCatalogo(cmb_productor, datos.Productores);
+                EnlazarCatalogo(cmb_variedad, datos.Variedades);
+                EnlazarCatalogo(cmb_lote, datos.Lotes);
+                EnlazarCatalogo(cmb_variedad_Imprime, datos.VariedadesImprime, nameof(DB.VariedadImprimeItem.Opcion));
+                EnlazarCatalogo(cmb_gtin, datos.Gtins, nameof(DB.GTINItem.Gtin));
+                _gtinSeleccionado = cmb_gtin.SelectedItem as DB.GTINItem;
+                EnlazarCatalogo(cmb_packing, datos.Packings);
+                _cspSeleccionado = datos.Csp;
+                EnlazarCatalogo(cmb_cat1, datos.Categorias);
+                EnlazarCatalogo(cmb_calibre, datos.Calibres);
+                EnlazarCatalogo(cmb_titulo2, datos.Pesos);
+
+                EnlazarCatalogo(cbx_sdp, datos.Sdps);
+                EnlazarCatalogo(cmb_titulo1, datos.Colores);
+                cmb_titulo1.Enabled = datos.Colores.Items.Count > 1;
+
+                _revisionVisible = datos.Revision;
+            }
+            finally
+            {
+                groupBox1.ResumeLayout();
+                _updatingCombos = false;
+            }
+        }
+
+        private static (List<T> Items, int Indice, int? Id) SeleccionarCatalogo<T>(
+            List<T> items, int? anterior, Func<T, int> obtenerId)
+        {
+            int indice = anterior.HasValue
+                ? items.FindIndex(item => obtenerId(item) == anterior.Value)
+                : items.Count > 0 ? 0 : -1;
+            return (items, indice, indice >= 0 ? (int?)obtenerId(items[indice]) : null);
+        }
+
+        private static void EnlazarCatalogo<T>(ComboBox control, (List<T> Items, int Indice, int? Id) datos,
+            string propiedadVisible = nameof(DB.Item.Dato))
+        {
+            control.BeginUpdate();
+            try
+            {
+                control.DataSource = null;
+                control.DisplayMember = propiedadVisible;
+                control.ValueMember = nameof(DB.Item.Id);
+                control.DataSource = datos.Items;
+                if (control.SelectedIndex != datos.Indice)
+                    control.SelectedIndex = datos.Indice;
+            }
+            finally
+            {
+                control.EndUpdate();
+            }
+        }
+
+        private sealed class SeleccionPti
+        {
+            internal bool PesoFijo;
+            internal int? Embalaje;
+            internal int? Productor;
+            internal int? Variedad;
+            internal int? Lote;
+            internal int? VariedadImprime;
+            internal int? Gtin;
+            internal int? Packing;
+            internal int? Categoria;
+            internal int? Calibre;
+            internal int? Peso;
+            internal int? Color;
+        }
+
+        private sealed class CatalogosPti
+        {
+            internal string Revision;
+            internal long? Csp;
+            internal (List<DB.Item> Items, int Indice, int? Id) Embalajes;
+            internal (List<DB.Item> Items, int Indice, int? Id) Productores;
+            internal (List<DB.Item> Items, int Indice, int? Id) Variedades;
+            internal (List<DB.Item> Items, int Indice, int? Id) Lotes;
+            internal (List<DB.Item> Items, int Indice, int? Id) Packings;
+            internal (List<DB.Item> Items, int Indice, int? Id) Categorias;
+            internal (List<DB.Item> Items, int Indice, int? Id) Calibres;
+            internal (List<DB.Item> Items, int Indice, int? Id) Pesos;
+            internal (List<DB.Item> Items, int Indice, int? Id) Sdps;
+            internal (List<DB.Item> Items, int Indice, int? Id) Colores;
+            internal (List<DB.VariedadImprimeItem> Items, int Indice, int? Id) VariedadesImprime;
+            internal (List<DB.GTINItem> Items, int Indice, int? Id) Gtins;
         }
 
         // ==========================
@@ -1244,375 +1113,665 @@ namespace WindowsFormsApplication1
             }
         }
 
-        private void BindCombo(ComboBox cmb, List<DB.Item> items)
+
+
+        // =====================================================
+        // Helpers SQL (STRICT: solo enlazados / sin fallbacks)
+        // =====================================================
+        private static HashSet<string> LeerColumnas(SQLiteConnection conexion, string tabla)
         {
-            if (cmb == null) return;
-            cmb.DataSource = null; // Forzar reset del DataSource
-            cmb.Items.Clear(); // Limpiar items previos (por si hay hardcode en Designer)
-            cmb.DisplayMember = "Dato";
-            cmb.ValueMember = "Id";
-            cmb.DataSource = items;
-            cmb.SelectedIndex = items != null && items.Count > 0 ? 0 : -1;
+            var columnas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (var comando = new SQLiteCommand($"PRAGMA table_info({tabla})", conexion))
+                using (var lector = comando.ExecuteReader())
+                {
+                    while (lector.Read())
+                        columnas.Add(lector["name"].ToString());
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[LeerColumnas] {ex.Message}");
+            }
+            return columnas;
         }
 
-        private void Llena_Productor()
+        private List<DB.Item> GetVariedadesPorProductorStrict(int? productorId)
         {
-            var db = DatabaseManager.Instance;
-            var productores = db.GetProductoresItems();
-            BindCombo(this.cmb_productor, productores);
+            var result = new List<DB.Item>();
+            if (!productorId.HasValue || productorId.Value <= 0) return result;
+
+            using (var conn = DatabaseManager.Instance.GetConnection())
+            {
+                conn.Open();
+                const string q = @"SELECT DISTINCT v.id, v.dato
+                                   FROM Trazabilidad t
+                                   INNER JOIN Variedad v ON v.id = t.variedad
+                                   WHERE v.activo = 1 AND t.productor = @p
+                                   ORDER BY v.dato ASC";
+                using (var cmd = new SQLiteCommand(q, conn))
+                {
+                    cmd.Parameters.AddWithValue("@p", productorId.Value);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            result.Add(new DB.Item(r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(0) ? 0 : r.GetInt32(0)));
+                    }
+                }
+            }
+            return result;
         }
+
+        private List<DB.Item> GetLotesPorProductorYVariedadStrict(int? productorId, int? variedadId)
+        {
+            var result = new List<DB.Item>();
+            if (!productorId.HasValue || productorId.Value <= 0) return result;
+
+            using (var conn = DatabaseManager.Instance.GetConnection())
+            {
+                conn.Open();
+                var sb = new StringBuilder();
+                sb.Append(@"SELECT DISTINCT l.id, l.dato
+                            FROM Trazabilidad t
+                            INNER JOIN Lote l ON l.id = t.lote
+                            WHERE l.activo = 1 AND t.productor = @p ");
+                if (variedadId.HasValue && variedadId.Value > 0) sb.Append(" AND t.variedad = @v ");
+                sb.Append(" ORDER BY l.dato ASC");
+
+                using (var cmd = new SQLiteCommand(sb.ToString(), conn))
+                {
+                    cmd.Parameters.AddWithValue("@p", productorId.Value);
+                    if (variedadId.HasValue && variedadId.Value > 0) cmd.Parameters.AddWithValue("@v", variedadId.Value);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            result.Add(new DB.Item(r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(0) ? 0 : r.GetInt32(0)));
+                    }
+                }
+            }
+            return result;
+        }
+
+        private List<DB.VariedadImprimeItem> GetVariedadImprimePorSeleccionStrict(int? productorId, int? variedadId, int? loteId, bool pesoFijo)
+        {
+            var result = new List<DB.VariedadImprimeItem>();
+            if (!productorId.HasValue || productorId.Value <= 0) return result;
+
+            using (var conn = DatabaseManager.Instance.GetConnection())
+            {
+                conn.Open();
+
+                var columnas = LeerColumnas(conn, "GTIN");
+                string gtinCol = columnas.Contains("gtin") ? "gtin" : "dato";
+                bool hasPeso = columnas.Contains("peso_fijo");
+
+                var sb = new StringBuilder();
+                sb.Append($@"SELECT vi.id, vi.dato, COALESCE(vi.var_interno, ''), MIN(g.{gtinCol}) AS min_gtin
+                             FROM Trazabilidad t
+                             INNER JOIN VariedadImprime vi ON vi.id = t.variedad_imprime AND vi.activo = 1 ");
+
+                // Si hay variedad seleccionada, exigir el vínculo explícito Variedad <-> VariedadImprime
+                if (variedadId.HasValue && variedadId.Value > 0)
+                    sb.Append(" INNER JOIN VariedadVariedadImprime_variedad mv ON mv.variedad_imprime = vi.id AND mv.variedad = @vmap ");
+
+                sb.Append(@" INNER JOIN VariedadImprime_GTIN mig ON mig.variedad_imprime = vi.id
+                             INNER JOIN GTIN g ON g.id = mig.gtin AND g.activo = 1
+                             WHERE t.productor = @p ");
+
+                if (variedadId.HasValue && variedadId.Value > 0) sb.Append(" AND t.variedad = @v ");
+                if (loteId.HasValue && loteId.Value > 0) sb.Append(" AND t.lote = @l ");
+                if (hasPeso) sb.Append(" AND COALESCE(g.peso_fijo,0) = @pf ");
+
+                sb.Append(" GROUP BY vi.id, vi.dato, vi.var_interno ");
+                sb.Append(" ORDER BY min_gtin ASC, vi.dato ASC, vi.var_interno ASC ");
+
+                using (var cmd = new SQLiteCommand(sb.ToString(), conn))
+                {
+                    cmd.Parameters.AddWithValue("@p", productorId.Value);
+                    if (variedadId.HasValue && variedadId.Value > 0)
+                    {
+                        cmd.Parameters.AddWithValue("@v", variedadId.Value);
+                        cmd.Parameters.AddWithValue("@vmap", variedadId.Value);
+                    }
+                    if (loteId.HasValue && loteId.Value > 0) cmd.Parameters.AddWithValue("@l", loteId.Value);
+                    if (hasPeso) cmd.Parameters.AddWithValue("@pf", pesoFijo ? 1 : 0);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            result.Add(new DB.VariedadImprimeItem(r.GetString(1), r.GetInt32(0), r.GetString(2)));
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private List<DB.GTINItem> GetGTINsPorVariedadImprimeStrict(int? variedadImprimeId, bool pesoFijo)
+        {
+            var result = new List<DB.GTINItem>();
+            if (!variedadImprimeId.HasValue || variedadImprimeId.Value <= 0) return result;
+
+            using (var conn = DatabaseManager.Instance.GetConnection())
+            {
+                conn.Open();
+
+                var columnas = LeerColumnas(conn, "GTIN");
+                string gtinCol = columnas.Contains("gtin") ? "gtin" : "dato";
+                string codCol = columnas.Contains("cod_bolsa") ? "cod_bolsa" : columnas.Contains("codBolsa") ? "codBolsa" : null;
+                bool hasPlu = columnas.Contains("plu");
+                bool hasPeso = columnas.Contains("peso_fijo");
+
+                var sb = new StringBuilder();
+                sb.Append("SELECT g.id, g.");
+                sb.Append(gtinCol);
+                sb.Append(" AS gtin, ");
+                sb.Append(hasPlu ? " COALESCE(g.plu,'') AS plu, " : " '' AS plu, ");
+                if (!string.IsNullOrWhiteSpace(codCol))
+                    sb.Append($" COALESCE(g.{codCol},'') AS cod_bolsa ");
+                else
+                    sb.Append(" '' AS cod_bolsa ");
+
+                sb.Append(@"FROM VariedadImprime_GTIN mig
+                            INNER JOIN GTIN g ON g.id = mig.gtin
+                            WHERE g.activo = 1 AND mig.variedad_imprime = @vid ");
+
+                if (hasPeso) sb.Append(" AND COALESCE(g.peso_fijo,0) = @pf ");
+                sb.Append(" ORDER BY gtin ASC ");
+
+                using (var cmd = new SQLiteCommand(sb.ToString(), conn))
+                {
+                    cmd.Parameters.AddWithValue("@vid", variedadImprimeId.Value);
+                    if (hasPeso) cmd.Parameters.AddWithValue("@pf", pesoFijo ? 1 : 0);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            int id = r.IsDBNull(0) ? 0 : r.GetInt32(0);
+                            string gtin = r.IsDBNull(1) ? "" : r.GetString(1);
+                            string plu = r.IsDBNull(2) ? "" : r.GetString(2);
+                            string codBolsa = r.IsDBNull(3) ? "" : r.GetString(3);
+                            result.Add(new DB.GTINItem(id, gtin, plu, codBolsa));
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private List<DB.Item> GetColoresPorSeleccionStrict(int? productorId, int? variedadId, int? loteId, int? variedadImprimeId, int? sdpId)
+        {
+            var result = new List<DB.Item>();
+            if (!productorId.HasValue || productorId.Value <= 0) return result;
+
+            using (var conn = DatabaseManager.Instance.GetConnection())
+            {
+                conn.Open();
+                if (!LeerColumnas(conn, "Trazabilidad").Contains("color"))
+                    return result; // STRICT: si no hay vínculo, no mostramos nada
+
+                var sb = new StringBuilder();
+                sb.Append(@"SELECT DISTINCT c.id, c.nombre
+                            FROM Trazabilidad t
+                            INNER JOIN Color c ON c.id = t.color
+                            WHERE c.activo = 1 AND t.productor = @p ");
+
+                if (variedadId.HasValue && variedadId.Value > 0) sb.Append(" AND t.variedad = @v ");
+                if (loteId.HasValue && loteId.Value > 0) sb.Append(" AND t.lote = @l ");
+                if (variedadImprimeId.HasValue && variedadImprimeId.Value > 0) sb.Append(" AND t.variedad_imprime = @vi ");
+                if (sdpId.HasValue && sdpId.Value > 0) sb.Append(" AND t.sdp = @sdp ");
+                sb.Append(" ORDER BY c.nombre ASC");
+
+                using (var cmd = new SQLiteCommand(sb.ToString(), conn))
+                {
+                    cmd.Parameters.AddWithValue("@p", productorId.Value);
+                    if (variedadId.HasValue && variedadId.Value > 0) cmd.Parameters.AddWithValue("@v", variedadId.Value);
+                    if (loteId.HasValue && loteId.Value > 0) cmd.Parameters.AddWithValue("@l", loteId.Value);
+                    if (variedadImprimeId.HasValue && variedadImprimeId.Value > 0) cmd.Parameters.AddWithValue("@vi", variedadImprimeId.Value);
+                    if (sdpId.HasValue && sdpId.Value > 0) cmd.Parameters.AddWithValue("@sdp", sdpId.Value);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            result.Add(new DB.Item(r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(0) ? 0 : r.GetInt32(0)));
+                    }
+                }
+
+
+            }
+
+            return result;
+        }
+        private void BindCombo(ComboBox cmb, List<DB.Item> items)
+{
+            if (cmb == null || items == null) return;
+
+            cmb.BeginUpdate();
+            try
+            {
+                // Guardar selección anterior (por Id) para intentar mantenerla
+                int? prevId = null;
+                try
+                {
+                    if (cmb.SelectedValue is int id) prevId = id;
+                    else if (cmb.SelectedValue != null && int.TryParse(cmb.SelectedValue.ToString(), out var idParsed)) prevId = idParsed;
+                    else if (cmb.SelectedItem is DB.Item it) prevId = it.Id;
+                }
+                catch { prevId = null; }
+
+                // Re-bind SIEMPRE (evita bug cuando cambia contenido pero el count coincide)
+                cmb.DataSource = null;
+                cmb.Items.Clear();
+
+                cmb.DisplayMember = "Dato";
+                cmb.ValueMember = "Id";
+                cmb.DataSource = items;
+
+                if (items.Count == 0)
+                {
+                    cmb.SelectedIndex = -1;
+                    return;
+                }
+
+                // Re-seleccionar si aún existe
+                if (prevId.HasValue && items.Exists(x => x != null && x.Id == prevId.Value))
+                {
+                    cmb.SelectedValue = prevId.Value;
+                    if (cmb.SelectedIndex < 0) cmb.SelectedIndex = 0;
+                }
+                else
+                {
+                    cmb.SelectedIndex = 0;
+                }
+            }
+            finally
+            {
+                cmb.EndUpdate();
+            }
+        }
+
 
         private void Llena_Variedad()
         {
-            var db = DatabaseManager.Instance;
-            var variedades = db.GetVariedadesItems();
-            BindCombo(this.cmb_variedad, variedades);
+            BindCombo(cmb_variedad, ObtenerVariedadesPti(TryGetSelectedId(cmb_productor)));
         }
 
-        /// <summary>
-        /// Genera la imagen de la etiqueta PTI 80x65 usando los datos seleccionados
-        /// </summary>
-        /// <returns>Bitmap con la etiqueta generada</returns>
-        private Bitmap GenerarEtiquetaPTI()
+        private List<DB.Item> ObtenerVariedadesPti(int? productor, DatabaseManager.OrdenCatalogos ordenes = null)
         {
+            var items = GetVariedadesPorProductorStrict(productor);
+            return DatabaseManager.Instance.OrdenarCatalogo(ordenes, "variedad", items, item => item.Id, productor);
+        }
+
+        private void Llena_lotes()
+        {
+            BindCombo(cmb_lote, ObtenerLotesPti(TryGetSelectedId(cmb_productor), TryGetSelectedId(cmb_variedad)));
+        }
+
+        private List<DB.Item> ObtenerLotesPti(int? productor, int? variedad, DatabaseManager.OrdenCatalogos ordenes = null)
+        {
+            var items = GetLotesPorProductorYVariedadStrict(productor, variedad);
+            return DatabaseManager.Instance.OrdenarCatalogo(ordenes, "lote", items, item => item.Id, productor, variedad);
+        }
+
+        private List<DB.Item> ObtenerSdpsPti(int? productor, int? variedad, int? lote, int? variedadImprime,
+            DatabaseManager.OrdenCatalogos ordenes = null)
+        {
+            return productor.HasValue && variedad.HasValue && lote.HasValue && variedadImprime.HasValue
+                ? DatabaseManager.Instance.GetSDPsPorSeleccion(productor, variedad, lote, variedadImprime, ordenes)
+                : new List<DB.Item>();
+        }
+
+        private void Llena_Colores()
+        {
+            try
+            {
+                var colores = ObtenerColoresPti(TryGetSelectedId(cmb_productor), TryGetSelectedId(cmb_variedad),
+                    TryGetSelectedId(cmb_lote), TryGetSelectedId(cmb_variedad_Imprime), TryGetSelectedId(cbx_sdp));
+                BindCombo(cmb_titulo1, colores);
+                cmb_titulo1.Enabled = colores.Count > 1;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Llena_Colores] {ex}");
+                MessageBox.Show(this, $"Error al cargar colores:\n\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                BindCombo(cmb_titulo1, new List<DB.Item>());
+                cmb_titulo1.Enabled = false;
+            }
+        }
+
+        private List<DB.Item> ObtenerColoresPti(int? productor, int? variedad, int? lote, int? variedadImprime,
+            int? sdp, DatabaseManager.OrdenCatalogos ordenes = null)
+        {
+            var items = GetColoresPorSeleccionStrict(productor, variedad, lote, variedadImprime, sdp);
+            return DatabaseManager.Instance.OrdenarCatalogo(ordenes, "color", items, item => item.Id);
+        }
+
+        private Bitmap GenerarEtiquetaPTI_Optimizado(dynamic uiData)
+        {
+            bool esPesoFijo = uiData.EsPesoFijo;
+
             // =========================
             // 0) Validaciones mínimas
             // =========================
-            string fechaAgr = this.txt_fecha_agricola.Text.Trim();
-            string linea = this.txt_linea.Text.Trim();
-            if (fechaAgr.Length != 4) throw new Exception("Fecha Agricola inválida (debe ser MMDD, 4 dígitos).");
+            string fechaAgr = uiData.FechaAgricola;
+            string linea = uiData.Linea;
             if (linea.Length < 2) throw new Exception("Linea inválida (mínimo 2 caracteres).");
 
             // =========================
             // 1) Datos GTIN
             // =========================
-            string gtin = "";
-            string plu = "";
-            string codBolsa = "";
+            string gtin = uiData.Gtin;
+            string plu = uiData.Plu;
 
-            if (_gtinSeleccionado != null)
-            {
-                gtin = _gtinSeleccionado.Gtin ?? "";
-                plu = _gtinSeleccionado.Plu ?? "";
-                codBolsa = _gtinSeleccionado.CodBolsa ?? "";
-                System.Diagnostics.Debug.WriteLine($"[GenerarEtiquetaPTI] Usando _gtinSeleccionado: GTIN={gtin}, PLU={plu}, CodBolsa={codBolsa}");
-            }
-            else if (this.cmb_gtin.SelectedItem is DB.GTINItem gtinItem)
-            {
-                gtin = gtinItem.Gtin ?? "";
-                plu = gtinItem.Plu ?? "";
-                codBolsa = gtinItem.CodBolsa ?? "";
-                System.Diagnostics.Debug.WriteLine($"[GenerarEtiquetaPTI] Usando SelectedItem: GTIN={gtin}, PLU={plu}, CodBolsa={codBolsa}");
-            }
+            // =========================
+            // 2) Datos base desde UI (ya recopilados)
+            // =========================
+            var (fechaPTI, fechaYYMMDD) = ObtenerFechasPti(fechaAgr);
+            string loteTxt = uiData.LoteTxt;
+
+            string productorDato = uiData.ProductorDato;
+            string codProductor6 = ExtraerCodigoInicial(productorDato, 6);
+            int productorIdForCsg = uiData.ProductorId;
+            string csg = DatabaseManager.Instance.GetProductorCsgById(productorIdForCsg);
+            if (string.IsNullOrWhiteSpace(csg))
+                csg = codProductor6;
+
+            // =========================
+            // VARIEDAD IMPRIME
+            // =========================
+            string variedadImpDato = uiData.VariedadImpDato;
+            int variedadImpId = uiData.VariedadImpId;
+            string codVarImp2 = DatabaseManager.Instance.GetVariedadImprimeVarInternoById(variedadImpId);
+            if (string.IsNullOrWhiteSpace(codVarImp2))
+                codVarImp2 = ExtraerCodigoInicial(variedadImpDato, 2);
+
+            string lot = $"{csg}{codVarImp2}{loteTxt}";
+
+            // =========================
+            // 3) Voice Pick Code
+            // =========================
+            string voice;
+            DateTime fechaVoice;
+            bool tieneFechaVoice = DateTime.TryParse(uiData.TxtDate, out fechaVoice);
+
+            if (tieneFechaVoice)
+                voice = frm_generadorVentana.VoiceCodeconFecha.Compute(gtin, lot, new DateTime?(fechaVoice));
             else
-            {
-                gtin = this.cmb_gtin.Text.Trim();
-                System.Diagnostics.Debug.WriteLine($"[GenerarEtiquetaPTI] Usando cmb_gtin.Text: GTIN={gtin}");
-            }
+                voice = frm_generadorVentana.VoiceCodesinFecha.Compute(gtin, lot, new DateTime?(new DateTime(2001, 1, 1)));
 
-            if (string.IsNullOrWhiteSpace(gtin))
-                throw new Exception("GTIN no seleccionado. Por favor selecciona un GTIN válido.");
+            voice = (voice ?? "0000").Trim();
+            if (voice.Length < 4) voice = voice.PadLeft(4, '0');
+            if (voice.Length > 4) voice = voice.Substring(voice.Length - 4, 4);
 
             // =========================
-// 2) Datos base desde UI
-// =========================
-string fechaPTI = Busca_Fecha_PTI();        // Ej: "Feb 06"
-string fechaYYMMDD = Busca_Fecha_YYMMDD();  // Ej: "260206"
-string loteTxt = this.cmb_lote.Text.Trim();
-
-string productorDato = this.cmb_productor.Text.Trim();
-string codProductor6 = ExtraerCodigoInicial(productorDato, 6);
-int productorIdForCsg = TryGetSelectedId(this.cmb_productor) ?? 0;
-string csg = DatabaseManager.Instance.GetProductorCsgById(productorIdForCsg);
-if (string.IsNullOrWhiteSpace(csg))
-    csg = codProductor6;
-
-// =========================
-// VARIEDAD IMPRIME - USAR var_interno
-// =========================
-string variedadImpDato = this.cmb_variedad_Imprime.Text.Trim();
-int variedadImpId = TryGetSelectedId(this.cmb_variedad_Imprime) ?? 0;
-
-// Obtener var_interno desde SQLite (ej: "13")
-string codVarImp2 = DatabaseManager.Instance
-                        .GetVariedadImprimeVarInternoById(variedadImpId);
-
-// Respaldo por seguridad (si algo falla)
-if (string.IsNullOrWhiteSpace(codVarImp2))
-    codVarImp2 = ExtraerCodigoInicial(variedadImpDato, 2);
-
-// Construcción correcta del lote GS1
-string lot = $"{csg}{codVarImp2}{loteTxt}";
-
-// =========================
-// 3) Voice Pick Code
-// =========================
-string voice;
-DateTime fechaVoice;
-bool tieneFechaVoice = DateTime.TryParse(this.txt_date.Text.Trim(), out fechaVoice);
-
-if (tieneFechaVoice)
-    voice = frm_generadorVentana.VoiceCodeconFecha.Compute(gtin, lot, new DateTime?(fechaVoice));
-else
-    voice = frm_generadorVentana.VoiceCodesinFecha.Compute(gtin, lot, new DateTime?(new DateTime(2001, 1, 1)));
-
-voice = (voice ?? "0000").Trim();
-if (voice.Length < 4) voice = voice.PadLeft(4, '0');
-if (voice.Length > 4) voice = voice.Substring(voice.Length - 4, 4);
-
-this.lbl_codigo1.Text = voice.Substring(0, 2);
-this.lbl_codigo2.Text = voice.Substring(2, 2);
-
-// =========================
-// 4) GS1 Code128 principal
-// =========================
-string gs1 = "01" + gtin +
-             "13" + fechaYYMMDD +
-             "10" + lot;
+            // 4) GS1 Code128
+            // =========================
+            // Voice Pick Code imprime los códigos terminados en K como Code 128.
+            bool esGs1 = !gtin.EndsWith("K", StringComparison.Ordinal);
+            string gtinBarra = esGs1 ? gtin.PadLeft(14, '0') : gtin;
+            string gs1 = "01" + gtinBarra + "13" + fechaYYMMDD + "10" + lot;
 
             // =========================
-            // 5) PLU Bar Data + PLU #
+            // 5) PLU Bar Data
             // =========================
-            string pluBarData = DerivarPluBarDataDesdeGtin(gtin);
-            if (pluBarData == "ERROR" && !string.IsNullOrWhiteSpace(plu))
-                pluBarData = DerivarPluBarDataDesdeGtin(plu);
-
-            if (string.IsNullOrWhiteSpace(pluBarData) || pluBarData == "ERROR")
-                pluBarData = "0000000000000";
+            string pluBarData = uiData.CodigoBolsa;
 
             string pluNumber = !string.IsNullOrWhiteSpace(plu) ? plu : DerivarPluNumberDesdePluBarData(pluBarData);
             if (string.IsNullOrWhiteSpace(pluNumber)) pluNumber = "----";
 
             // =========================
-            // 6) Datos que se imprimen
+            // 6) Datos que se imprimen (ya recopilados)
             // =========================
-            string especieColor = this.cmb_titulo1.Text.Trim();
-            string pesoNeto = this.cmb_titulo2.Text.Trim();
-            string calibre = this.cmb_calibre.Text.Trim();
-            string tipoEmb = this.cmb_tipo_embalaje.Text.Trim();
-            string cat = "Cat 1 / US #1";
-            string sdp = this.cbx_sdp.Text.Trim();
+            string especieColor = uiData.EspecieColor;
+            string pesoNeto = uiData.PesoNeto;
+            string calibre = uiData.Calibre;
+            string tipoEmb = uiData.TipoEmb;
+            string sdp = uiData.Sdp;
 
-            int packingIdForCsp = TryGetSelectedId(this.cmb_packing) ?? 0;
-            long? csp = DatabaseManager.Instance.GetCspByPackingId(packingIdForCsp) ?? GetCspSeleccionado();
-
-            // =========================
-            // 7) Ubicación desde SQLite
-            // =========================
-            int packingId = packingIdForCsp;
-            var loc = ObtenerUbicacionDesdeSQLite(packingId);
-
-            string regionPacking = string.IsNullOrWhiteSpace(loc.region) ? "Atacama" : loc.region;
-            string provinciaPacking = string.IsNullOrWhiteSpace(loc.provincia) ? "Copiapó" : loc.provincia;
-            string comunaPacking = string.IsNullOrWhiteSpace(loc.comuna) ? "Tierra Amarilla" : loc.comuna;
-
-            string ggn = string.IsNullOrWhiteSpace(loc.ggn) ? "GGN: 4049928844026" : "GGN: " + loc.ggn;
-            string gln = string.IsNullOrWhiteSpace(loc.gln) ? "GLN: 7808771800002" : "GLN: " + loc.gln;
+            int packingIdForCsp = uiData.PackingId;
+            long? cspSeleccionado = uiData.CspSeleccionado;
+            long? csp = DatabaseManager.Instance.GetCspByPackingId(packingIdForCsp) ?? cspSeleccionado;
 
             // =========================
-            // 8) Crear barcodes
+            // 7) Ubicación
             // =========================
-            var bcGs1 = new BarcodeGenerator();
-            var bcPlu = new BarcodeGenerator_PLU();
+            string ggn = uiData.Ggn;
+            string gln = uiData.Gln;
 
-            using (Bitmap tmp1 = new Bitmap(1, 1))
-            using (Bitmap tmp2 = new Bitmap(1, 1))
-            using (Graphics gTmp = Graphics.FromImage(tmp1))
-            using (Graphics gTmp2 = Graphics.FromImage(tmp2))
-            using (Image imgGs1 = bcGs1.DrawCode128(gTmp, gs1, 0, 0))
-            using (Image imgPlu = bcPlu.DrawCode128(gTmp2, pluBarData, 0, 0))
-            {
-                // =========================
-                // 9) Bitmap final PTI 80x65 (203 dpi => 640x520)
-                // =========================
-                int W = 640;
-                int H = 520;
+            string nombreVarImp = Regex.Replace(variedadImpDato ?? "", @"^\s*\d+\s*[-_.:]?\s*", "").Replace("_", " ");
+            string locationText = uiData.Ubicacion;
 
-                Bitmap bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb);
-                bmp.SetResolution(203, 203);
-
-                // Fondo + líneas
-                for (int x = 0; x < bmp.Width; x++)
-                {
-                    for (int y = 0; y < bmp.Height; y++)
-                    {
-                        // cuadro negro voice pick
-                        if (x > 480 && x < 621 && y > 392 && y < 457) bmp.SetPixel(x, y, Color.Black);
-                        else bmp.SetPixel(x, y, Color.White);
-
-                        // caja pack date
-                        if (x > 480 && x < 621 && y > 387 && y < 390) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 480 && x < 621 && y > 357 && y < 360) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 480 && x < 483 && y > 357 && y < 390) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 618 && x < 621 && y > 357 && y < 390) bmp.SetPixel(x, y, Color.Black);
-
-                        // división central vertical
-                        if (x > 295 && x < 298 && y > 273 && y < 463) bmp.SetPixel(x, y, Color.Black);
-
-                        // tabla: verticales
-                        if (x > 20 && x < 23 && y > 193 && y < 276) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 105 && x < 108 && y > 193 && y < 276) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 460 && x < 463 && y > 193 && y < 276) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 618 && x < 621 && y > 193 && y < 276) bmp.SetPixel(x, y, Color.Black);
-
-                        // tabla: horizontales
-                        if (x > 20 && x < 620 && y > 220 && y < 223) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 20 && x < 620 && y > 247 && y < 250) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 20 && x < 620 && y > 193 && y < 196) bmp.SetPixel(x, y, Color.Black);
-                        if (x > 20 && x < 620 && y > 273 && y < 276) bmp.SetPixel(x, y, Color.Black);
-
-                        // línea superior footer
-                        if (x > 20 && x < 620 && y > 460 && y < 463) bmp.SetPixel(x, y, Color.Black);
-                    }
-                }
-
-                using (Graphics gr = Graphics.FromImage(bmp))
-                {
-                    gr.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                    gr.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                    gr.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                    gr.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
-
-                    // ===== BLOQUE SUPERIOR =====
-                    var gs1Rect = new Rectangle(78, 8, 484, 55); // más ancho como referencia
-                    gr.DrawImage(imgGs1, gs1Rect);
-
-                    DrawText(gr, "(01)" + gtin + "(13)" + fechaYYMMDD + "(10)" + lot, 18, FontStyle.Bold, Color.Black, 320, 72, center: true);
-
-                    // TITULOS: más gruesos y auto-ajuste de ancho
-                    // Evitar quitar los primeros 3 chars incondicionalmente (causa que falten palabras).
-                    // Si la variedad viene con un código numérico inicial (ej. "15 Sheegene 20 - Allison™")
-                    // eliminamos sólo ese prefijo numérico y separadores. En otros casos, conservamos el texto completo.
-                    string nombreVarImp = Regex.Replace(variedadImpDato ?? string.Empty, "^\\s*\\d+\\s*[-_.:]?\\s*", "");
-                    nombreVarImp = nombreVarImp.Replace("_", " ");
-
-                    DrawTextFitCentered(gr, especieColor, 320f, 90f, 600f, 34f, 24f, FontStyle.Bold, Color.Black, "Arial Black");
-                    DrawTextFitCentered(gr, nombreVarImp, 320f, 126f, 560f, 32f, 22f, FontStyle.Bold, Color.Black, "Arial Black");
-                    DrawTextFitCentered(gr, "Net weight when packed: " + pesoNeto, 320f, 164f, 560f, 24f, 17f, FontStyle.Regular, Color.Black, "Arial");
-
-                    // ===== TABLA =====
-                    DrawText(gr, "Grower", 20, FontStyle.Regular, Color.Black, 25, 199);
-                    DrawText(gr, "Packing", 20, FontStyle.Regular, Color.Black, 25, 226);
-                    DrawText(gr, "SdP", 20, FontStyle.Regular, Color.Black, 25, 253);
-
-                    string locationText = $"{regionPacking}, {provinciaPacking}, {comunaPacking}";
-                    DrawText(gr, locationText, 20, FontStyle.Bold, Color.Black, 282, 199, center: true);
-                    DrawText(gr, locationText, 20, FontStyle.Bold, Color.Black, 282, 226, center: true);
-                    DrawText(gr, locationText, 20, FontStyle.Bold, Color.Black, 282, 253, center: true);
-
-                    DrawText(gr, "CSG:" + csg, 22, FontStyle.Bold, Color.Black, 539, 196, center: true);
-                    DrawText(gr, "CSP:" + (csp?.ToString() ?? ""), 22, FontStyle.Bold, Color.Black, 539, 223, center: true);
-                    DrawText(gr, "SdP: " + sdp, 22, FontStyle.Bold, Color.Black, 539, 250, center: true);
-
-                    // ===== ZONA CENTRAL =====
-                    DrawText(gr, "Produce of Chile", 30, FontStyle.Bold, Color.Black, 20, 282);
-                    DrawText(gr, "Size:" + calibre + " / " + tipoEmb, 26, FontStyle.Bold, Color.Black, 20, 318);
-
-                    DrawText(gr, $"{fechaAgr} / {loteTxt}{linea}", 28, FontStyle.Bold, Color.Black, 618, 278, far: true);
-
-                    string catToPrint = string.IsNullOrWhiteSpace(cat) ? "Cat 1 / US #1" : cat;
-                    DrawText(gr, catToPrint, 20, FontStyle.Bold, Color.Black, 610, 314, far: true);
-                    DrawText(gr, "Pack Date", 16, FontStyle.Bold, Color.Black, 550, 335, center: true);
-                    DrawText(gr, fechaPTI, 18, FontStyle.Bold, Color.Black, 550, 360, center: true);
-
-                    // ===== ZONA IZQUIERDA BAJA =====
-                    DrawText(gr, ggn, 22, FontStyle.Regular, Color.Black, 20, 352);
-                    DrawText(gr, gln, 22, FontStyle.Regular, Color.Black, 20, 380);
-
-                    DrawText(gr, "TREATED WITH SULFUR", 13, FontStyle.Bold, Color.Black, 20, 404);
-                    DrawText(gr, "DIOXIDE FOR FUNGICIDE USE", 13, FontStyle.Bold, Color.Black, 20, 421);
-                    DrawText(gr, "www.atacamagrapes.cl", 20, FontStyle.Regular, Color.Black, 20, 435);
-
-                    // ===== ZONA PLU =====
-                    int pluCenterX = 382;
-                    int pluBarY = 375;
-                    int pluBarWidth = 120;
-                    int pluBarHeight = 52;
-                    int pluTitleY = pluBarY - 24;
-                    int bagCodeY = pluBarY + pluBarHeight + 6;
-
-                    Rectangle pluRect = new Rectangle(pluCenterX - (pluBarWidth / 2), pluBarY, pluBarWidth, pluBarHeight);
-
-                    DrawText(gr, "PLU #" + pluNumber, 22, FontStyle.Bold, Color.Black, pluCenterX, pluTitleY, center: true);
-
-                    Rectangle srcPluRect = new Rectangle(0, 0, imgPlu.Width, imgPlu.Height);
-                    if (imgPlu.Height > 40)
-                    {
-                        int cropTop = imgPlu.Height / 5;
-                        srcPluRect = new Rectangle(0, cropTop, imgPlu.Width, imgPlu.Height - cropTop);
-                    }
-                    gr.DrawImage(imgPlu, pluRect, srcPluRect, GraphicsUnit.Pixel);
-
-                    string bagCodeToPrint = !string.IsNullOrWhiteSpace(codBolsa) ? codBolsa : pluBarData;
-                    if (!string.IsNullOrWhiteSpace(bagCodeToPrint) && bagCodeToPrint != "ERROR")
-                        DrawText(gr, bagCodeToPrint, 19, FontStyle.Regular, Color.Black, pluCenterX, bagCodeY, center: true);
-
-                    // ===== VOICE PICK =====
-                    string vp1 = (this.lbl_codigo1.Text ?? "00").Trim();
-                    string vp2 = (this.lbl_codigo2.Text ?? "00").Trim();
-                    vp1 = vp1.PadLeft(2, '0');
-                    vp2 = vp2.PadLeft(2, '0');
-
-                    // Parecido a ref: izquierda más chico, derecha más grande
-                    DrawText(gr, vp1, 34, FontStyle.Bold, Color.White, 523, 402, center: true);
-                    DrawText(gr, vp2, 58, FontStyle.Bold, Color.White, 578, 394, center: true);
-
-                    // ===== FOOTER INFERIOR (tamaño ajustado) =====
-                    DrawText(gr, "EXPORTED BY FRUTICOLA Y EXPORTADORA ATACAMA LIMITADA", 17, FontStyle.Bold, Color.Black, 320, 468, center: true);
-                    DrawText(gr, "Santiago  -  Chile  -  Phone:(56-2)25696000  -  Email:atc@atacamagrapes.cl", 13, FontStyle.Bold, Color.Black, 320, 488, center: true);
-                }
-
-                return bmp;
-            }
+            return DibujarEtiquetaPTI(
+                gs1, $"(01){gtinBarra}(13){fechaYYMMDD}(10){lot}", especieColor, nombreVarImp, pesoNeto,
+                locationText, csg, csp, sdp, calibre, tipoEmb, ggn, gln, $"{fechaAgr} / {loteTxt}{linea}",
+                fechaPTI, pluBarData, esPesoFijo ? "" : "PLU #" + pluNumber, voice,
+                mostrarCodigoBolsa: !string.IsNullOrEmpty(pluBarData), esGs1: esGs1);
         }
 
-        /// <summary>
-        /// Dibuja texto centrado con ajuste automático de tamaño para que respete un ancho máximo.
-        /// Útil para títulos largos/cortos manteniendo “mismo ancho visual”.
-        /// </summary>
-        private void DrawTextFitCentered(
-            Graphics gr,
-            string text,
-            float centerX,
-            float y,
-            float maxWidth,
-            float maxSizePx,
-            float minSizePx,
-            FontStyle style,
-            Color color,
-            string fontName)
+        // Voice Pick Code omite el bloque del PLU y la bolsa en GRANEL y BWR.
+        private static bool IncluyeCodigoBolsaPti(string embalaje)
         {
-            if (string.IsNullOrWhiteSpace(text)) return;
+            return !string.Equals(embalaje, "GRANEL", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(embalaje, "BWR", StringComparison.OrdinalIgnoreCase);
+        }
 
-            // fallback por si Arial Black no existe en el equipo
-            string family = string.IsNullOrWhiteSpace(fontName) ? "Arial" : fontName;
-
-            using (var brush = new SolidBrush(color))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
+        public static Bitmap DibujarEtiquetaPTI(
+            string gs1, string gs1Legible, string especie, string variedad, string peso,
+            string ubicacion, string csg, long? csp, string sdp, string calibre, string embalaje,
+            string ggn, string gln, string fechaLote, string fechaPTI, string codigoBolsa,
+            string tituloPlu, string voice, bool mostrarCodigoBolsa = true, bool esGs1 = true)
+        {
+            // Validaciones seguras para evitar excepciones en generadores de código de barras y corte de voice code
+            if (string.IsNullOrWhiteSpace(gs1))
             {
-                float size = maxSizePx;
+                gs1 = "010000000000000013000000100";
+            }
+            if (string.IsNullOrWhiteSpace(codigoBolsa))
+            {
+                codigoBolsa = "0000000000000";
+            }
+            voice = (voice ?? string.Empty).Trim();
+            if (voice.Length < 4)
+            {
+                voice = voice.PadRight(4, '0');
+            }
 
-                while (size >= minSizePx)
+            const int escala = 2;
+            const int dpi = 203;
+            const int izquierda = 9;
+            const int derecha = 623;
+            const int ancho = derecha - izquierda;
+            const int barrasY = 8;
+            const int altoBarras = 60;
+            const int tablaY = 188;
+            const int sizeY = 271;
+            const int panelDerecho = 480;
+            const int anchoPanelDerecho = derecha - panelDerecho;
+            const int fechaY = 355;
+            const int altoFecha = 32;
+            const int voiceY = 390;
+            const int altoVoice = 65;
+            const float grosorLinea = 1.5f;
+
+            // Al duplicar los pixeles y los DPI se mantiene el formato físico de 80 x 65 mm.
+            var imagen = new Bitmap(640 * escala, 520 * escala, PixelFormat.Format32bppArgb);
+            imagen.SetResolution(dpi * escala, dpi * escala);
+
+            try
+            {
+                using (Graphics gr = Graphics.FromImage(imagen))
+                using (var fuente = new FontFamily("Arial"))
+                using (var formato = StringFormat.GenericTypographic)
                 {
-                    using (var f = new Font(family, size, style, GraphicsUnit.Pixel))
+                    gr.Clear(Color.White);
+                    gr.PageUnit = GraphicsUnit.Pixel;
+                    gr.ScaleTransform(escala, escala);
+                    gr.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    gr.PixelOffsetMode = PixelOffsetMode.Half;
+                    formato.FormatFlags |= StringFormatFlags.NoWrap;
+
+                    void Texto(string texto, RectangleF caja, float tamano,
+                        FontStyle estilo = FontStyle.Bold, StringAlignment alineacion = StringAlignment.Center,
+                        Brush pincel = null, bool alinearAbajo = false, bool ocuparAncho = false)
                     {
-                        SizeF s = gr.MeasureString(text, f, 2000, StringFormat.GenericTypographic);
-                        if (s.Width <= maxWidth)
+                        if (string.IsNullOrWhiteSpace(texto)) return;
+
+                        using (var trazo = new GraphicsPath())
                         {
-                            gr.DrawString(text, f, brush, new PointF(centerX, y), sf);
-                            return;
+                            trazo.AddString(texto, fuente, (int)estilo, tamano, PointF.Empty, formato);
+                            RectangleF limites = trazo.GetBounds();
+                            if (limites.Width == 0 || limites.Height == 0) return;
+
+                            // Ajustar por el contorno real, incluidos acentos y descendentes.
+                            float factorAncho = caja.Width / limites.Width;
+                            float factorY = Math.Min(1f, caja.Height / limites.Height);
+                            if (!ocuparAncho) factorY = Math.Min(factorY, factorAncho);
+                            float factorX = ocuparAncho ? factorAncho : factorY;
+                            float sobrante = caja.Width - limites.Width * factorX;
+                            float x = caja.X;
+                            if (alineacion == StringAlignment.Center) x += sobrante / 2;
+                            if (alineacion == StringAlignment.Far) x += sobrante;
+                            float y = caja.Y + (caja.Height - limites.Height * factorY) * (alinearAbajo ? 1f : 0.5f);
+
+                            using (var ajuste = new Matrix(factorX, 0, 0, factorY, x - limites.X * factorX, y - limites.Y * factorY))
+                                trazo.Transform(ajuste);
+
+                            gr.SmoothingMode = SmoothingMode.AntiAlias;
+                            gr.FillPath(pincel ?? Brushes.Black, trazo);
+                            gr.SmoothingMode = SmoothingMode.None;
                         }
                     }
-                    size -= 1f;
+
+                    using (var barras = (Bitmap)new BarcodeGenerator().DrawCode128(gr, gs1, 0, 0, gs1: esGs1))
+                    {
+                        RectangleF areaBarras = DibujarBarrasPTI(gr, barras, new Rectangle(55, barrasY, 508, altoBarras),
+                            anchoMaximo: 576, escalaModulo: escala);
+                        float anchoTextoGs1 = areaBarras.Width * 0.95f;
+                        float textoGs1X = areaBarras.Left + (areaBarras.Width - anchoTextoGs1) / 2;
+                        Texto(gs1Legible, new RectangleF(textoGs1X, areaBarras.Bottom + 3, anchoTextoGs1, 17), 25,
+                            ocuparAncho: true);
+                    }
+
+                    Texto(especie, new RectangleF(izquierda, 89, ancho, 35), 36);
+                    Texto(variedad, new RectangleF(izquierda, 123, ancho, 34), 33);
+                    Texto("Net weight when packed: " + peso, new RectangleF(izquierda, 155, ancho, 32),
+                        27, FontStyle.Regular);
+
+                    int[] columnas = { izquierda, 97, 460, derecha };
+                    int[] filas = { tablaY, 216, 243, sizeY };
+                    foreach (int x in columnas)
+                        gr.FillRectangle(Brushes.Black, x - grosorLinea / 2, tablaY, grosorLinea, sizeY - tablaY);
+                    foreach (int y in filas)
+                        gr.FillRectangle(Brushes.Black, izquierda, y - grosorLinea / 2, ancho, grosorLinea);
+
+                    string[] etiquetas = { "Grower", "Packing", "SdP" };
+                    string[] codigos = { "CSG:" + csg, "CSP:" + csp, "SdP: " + sdp };
+                    for (int fila = 0; fila < etiquetas.Length; fila++)
+                    {
+                        int y = filas[fila] + 1;
+                        int alto = filas[fila + 1] - y - 1;
+                        Texto(etiquetas[fila], new RectangleF(16, y, 77, alto), 21,
+                            FontStyle.Regular, StringAlignment.Near);
+                        Texto(ubicacion, new RectangleF(107, y, 346, alto), 21,
+                            alineacion: StringAlignment.Near);
+                        Texto(codigos[fila], new RectangleF(467, y, 151, alto), 23,
+                            alineacion: StringAlignment.Near);
+                    }
+
+                    gr.FillRectangle(Brushes.Black, izquierda, sizeY, 379, 55);
+                    Texto("Size:" + calibre + " / " + embalaje, new RectangleF(15, sizeY, 366, 48), 36,
+                        alineacion: StringAlignment.Near, pincel: Brushes.White);
+                    Texto(ggn, new RectangleF(13, 324, 290, 30), 23, FontStyle.Regular, StringAlignment.Near);
+                    Texto(gln, new RectangleF(13, 352, 290, 30), 23, FontStyle.Regular, StringAlignment.Near);
+                    Texto("Produce of Chile", new RectangleF(15, 379, 295, 41), 34,
+                        alineacion: StringAlignment.Near);
+                    Texto("TREATED WITH SULFUR", new RectangleF(13, 416, 295, 21), 17,
+                        alineacion: StringAlignment.Near);
+                    Texto("DIOXIDE FOR FUNGICIDE USE", new RectangleF(13, 435, 295, 20), 17,
+                        alineacion: StringAlignment.Near);
+
+                    Texto(fechaLote, new RectangleF(394, sizeY, 224, 35), 32, alineacion: StringAlignment.Far);
+                    Texto("Cat 1 / US #1", new RectangleF(473, 305, 145, 27), 23,
+                        alineacion: StringAlignment.Far);
+                    Texto("Pack Date", new RectangleF(panelDerecho, 330, anchoPanelDerecho, 25),
+                        21, FontStyle.Regular);
+
+                    gr.FillRectangle(Brushes.Black, panelDerecho, fechaY, anchoPanelDerecho, altoFecha);
+                    gr.FillRectangle(Brushes.White, panelDerecho + grosorLinea, fechaY + grosorLinea,
+                        anchoPanelDerecho - 2 * grosorLinea, altoFecha - 2 * grosorLinea);
+                    Texto(fechaPTI, new RectangleF(panelDerecho + 2, fechaY + 1, anchoPanelDerecho - 4, altoFecha - 2), 24);
+
+                    if (mostrarCodigoBolsa && IncluyeCodigoBolsaPti(embalaje))
+                    {
+                        Texto(tituloPlu, new RectangleF(302, 324, 150, 25), 22, FontStyle.Regular);
+                        using (var barras = (Bitmap)new BarcodeGenerator_PLU().DrawCode128(gr, codigoBolsa, 0, 0))
+                        {
+                            DibujarBarrasPTI(gr, barras, new Rectangle(323, 352, 101, 79), anchoMaximo: 145);
+                        }
+                        Texto(codigoBolsa, new RectangleF(304, 430, 145, 26), 22, FontStyle.Regular);
+                    }
+
+                    gr.FillRectangle(Brushes.Black, panelDerecho, voiceY, anchoPanelDerecho, altoVoice);
+                    Texto(voice.Substring(0, 2), new RectangleF(488, voiceY, 49, altoVoice - 7), 43,
+                        pincel: Brushes.White, alinearAbajo: true);
+                    Texto(voice.Substring(2, 2), new RectangleF(539, voiceY, 76, altoVoice - 7), 65,
+                        pincel: Brushes.White, alinearAbajo: true);
+
+                    gr.FillRectangle(Brushes.Black, izquierda, 458, ancho, grosorLinea);
+                    Texto("EXPORTED BY FRUTICOLA Y EXPORTADORA ATACAMA LIMITADA",
+                        new RectangleF(izquierda, 460, ancho, 23), 17.5f);
+                    Texto("Santiago  -  Chile  -  Phone:(56-2)25696000  -  Email:atc@atacamagrapes.cl",
+                        new RectangleF(izquierda, 482, ancho, 22), 16);
                 }
 
-                using (var f = new Font(family, minSizePx, style, GraphicsUnit.Pixel))
-                {
-                    gr.DrawString(text, f, brush, new PointF(centerX, y), sf);
-                }
+                return imagen;
+            }
+            catch
+            {
+                imagen.Dispose();
+                throw;
             }
         }
 
+        private static RectangleF DibujarBarrasPTI(Graphics gr, Bitmap barras, RectangleF destino, int anchoMaximo, int escalaModulo = 1)
+        {
+            // El codificador deja márgenes blancos variables. La plantilla reserva sus propios márgenes.
+            int y = barras.Height / 2;
+            int primera = 0;
+            int ultima = barras.Width - 1;
+            while (primera < ultima && barras.GetPixel(primera, y).R != 0)
+                primera++;
+            while (ultima > primera && barras.GetPixel(ultima, y).R != 0)
+                ultima--;
+
+            int anchoBarras = ultima - primera + 1;
+
+            // El primer trazo negro de Code 128 mide dos módulos en los juegos B y C.
+            int finInicio = primera;
+            while (finInicio <= ultima && barras.GetPixel(finInicio, y).R == 0)
+                finInicio++;
+            int pixelesPorModulo = (finInicio - primera) / 2;
+            if (pixelesPorModulo > 0)
+            {
+                // La barra superior se puede ajustar en puntos enteros del PNG a 406 DPI.
+                int modulos = anchoBarras / pixelesPorModulo;
+                int puntosPorModulo = Math.Max(1, (int)Math.Round(destino.Width * escalaModulo / modulos));
+                int maximoPorModulo = anchoMaximo * escalaModulo / modulos;
+                float anchoAjustado = modulos * Math.Min(puntosPorModulo, maximoPorModulo) / (float)escalaModulo;
+                if (anchoAjustado > 0)
+                {
+                    int desplazamiento = (int)((destino.Width - anchoAjustado) * escalaModulo / 2);
+                    destino.X += desplazamiento / (float)escalaModulo;
+                    destino.Width = anchoAjustado;
+                }
+            }
+
+            gr.DrawImage(barras, destino, new RectangleF(primera, 0, anchoBarras, barras.Height), GraphicsUnit.Pixel);
+            return destino;
+        }
 
         private (string region, string provincia, string comuna, string gln, string ggn) ObtenerUbicacionDesdeSQLite(int packingId)
         {
@@ -1786,32 +1945,6 @@ string gs1 = "01" + gtin +
         }
 
         /// <summary>
-        /// Derivar PLU Bar Data desde GTIN
-        /// Si es GTIN-13, extrae los 10 dígitos medios (posición 2-12)
-        /// Si es GTIN-12 (PLU), lo usa directamente
-        /// </summary>
-        private string DerivarPluBarDataDesdeGtin(string gtin)
-        {
-            if (string.IsNullOrWhiteSpace(gtin))
-                return "ERROR";
-
-            gtin = gtin.Trim();
-
-            if (gtin.Length == 13)
-            {
-                // GTIN-13: tomar posiciones 2-12 (10 dígitos)
-                return gtin.Substring(2, 11);
-            }
-            else if (gtin.Length == 12)
-            {
-                // GTIN-12 o PLU: usar como está
-                return gtin;
-            }
-
-            return "ERROR";
-        }
-
-        /// <summary>
         /// Derivar PLU Number desde PLU Bar Data
         /// Si es de 13 dígitos, tomar los últimos 5
         /// Si es de otro formato, devolver como está
@@ -1829,27 +1962,5 @@ string gs1 = "01" + gtin +
             return pluBarData;
         }
 
-        /// <summary>
-        /// Dibuja texto en un Graphics object con posicionamiento simple
-        /// </summary>
-        private void DrawText(Graphics gr, string text, float fontSize, FontStyle style, Color color, float x, float y, bool center = false, bool far = false)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return;
-
-            using (var brush = new SolidBrush(color))
-            using (var font = new Font("Arial", fontSize, style, GraphicsUnit.Pixel))
-            {
-                SizeF size = gr.MeasureString(text, font);
-                if (center)
-                {
-                    x = x - (size.Width / 2);
-                }
-                else if (far)
-                {
-                    x = x - size.Width;
-                }
-                gr.DrawString(text, font, brush, new PointF(x, y));
-            }
-        }
     }
 }

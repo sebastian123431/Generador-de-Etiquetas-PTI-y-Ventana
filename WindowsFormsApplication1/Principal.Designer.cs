@@ -1,4 +1,4 @@
-﻿namespace WindowsFormsApplication1
+namespace WindowsFormsApplication1
 {
 	/// <summary>
 	/// Clase parcial Principal - Parte Designer (generada automáticamente)
@@ -68,7 +68,7 @@
             this.labelTitle.Name = "labelTitle";
             this.labelTitle.Size = new System.Drawing.Size(1307, 46);
             this.labelTitle.TabIndex = 0;
-            this.labelTitle.Text = "ATACAMA - Sistema de Etiquetado";
+            this.labelTitle.Text = "ATACAMA - Sistema Generador de Etiquetas";
             this.labelTitle.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // labelSubtitle
@@ -80,7 +80,7 @@
             this.labelSubtitle.Name = "labelSubtitle";
             this.labelSubtitle.Size = new System.Drawing.Size(1307, 32);
             this.labelSubtitle.TabIndex = 1;
-            this.labelSubtitle.Text = "Generador de Etiquetas para Cajas y Pallets";
+            this.labelSubtitle.Text = "Generador de Etiquetas para PTI y Ventana";
             this.labelSubtitle.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // panelMain
@@ -190,7 +190,7 @@
             this.labelVersion.Name = "labelVersion";
             this.labelVersion.Size = new System.Drawing.Size(1307, 50);
             this.labelVersion.TabIndex = 0;
-            this.labelVersion.Text = "Version 07/01/2026 V1.0 - FEAL - Temp. 2025/2026 - MRC";
+            this.labelVersion.Text = "Version 07/01/2026 V2.0 - FEAL - Temp. 2026/2027";
             this.labelVersion.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // Principal

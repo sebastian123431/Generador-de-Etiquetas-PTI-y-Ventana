@@ -1,4 +1,5 @@
-﻿using System;
+﻿#pragma warning disable 0414
+using System;
 
 /// <summary>
 /// Clase de configuración para códigos de barras EAN-13

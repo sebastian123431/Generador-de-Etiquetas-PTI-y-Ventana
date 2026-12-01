@@ -4,7 +4,9 @@ using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WindowsFormsApplication1.Data;
@@ -12,384 +14,396 @@ using WindowsFormsApplication1.Data;
 namespace WindowsFormsApplication1
 {
     /// <summary>
-    /// Formulario principal de la aplicaci�n
-    /// Act�a como men� principal para seleccionar el tipo de generador de etiquetas a usar
-    /// Incluye indicador de conexi�n WebSocket en tiempo real
+    /// Formulario principal de la aplicación
+    /// Actúa como menú principal para seleccionar el tipo de generador de etiquetas a usar
+    /// Incluye indicador de conexión WebSocket en tiempo real, alertas y notificaciones visuales
     /// </summary>
     public partial class Principal : Form
     {
-        // Controles para el indicador de conexi�n
-        private Panel panelConexion;
-        private Label lblEstadoConexion;
-        private Label lblUltimoDato;
-        private ProgressBar progressBarSync;
-        private Button btnConfiguracion;
-        private Timer timerConexion;
-        private Timer timerProgressBar;
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FLASHWINFO
+        {
+            public uint cbSize;
+            public IntPtr hwnd;
+            public uint dwFlags;
+            public uint uCount;
+            public uint dwTimeout;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
+
+        private const uint FLASHW_STOP = 0;
+        private const uint FLASHW_CAPTION = 1;
+        private const uint FLASHW_TRAY = 2;
+        private const uint FLASHW_ALL = 3;
+        private const uint FLASHW_TIMER = 4;
+        private const uint FLASHW_TIMERNOFG = 12;
+
+        private readonly SeguimientoActualizacionesEtiquetas _seguimiento;
+        private Button _botonMensajes;
+        private ToolTip _ayudaMensajes;
+        private HistorialCatalogo _historial;
+        private int _tamanoBotonBase;
+        private int _margenHeader;
+        private int _alertasActuales;
+        private string[] _modulosPendientes = Array.Empty<string>();
+        private bool _estaParpadeando;
+        private bool _sincronizacionAbierta;
 
         /// <summary>
         /// Constructor del formulario principal
-        /// Inicializa los componentes del formulario y configura el indicador de conexi�n
         /// </summary>
-        public Principal()
+        public Principal() : this(null)
         {
-            this.InitializeComponent();
-            ConfigurarIndicadorConexion();
         }
 
-        /// <summary>
-        /// Configura el panel de indicador de estado de conexi�n WebSocket
-        /// Incluye label de estado, progress bar, �ltimo dato y bot�n de configuraci�n
-        /// </summary>
-        private void ConfigurarIndicadorConexion()
+        internal Principal(SeguimientoActualizacionesEtiquetas seguimiento)
         {
-            // Panel contenedor en la parte superior derecha
-            panelConexion = new Panel();
-            panelConexion.Size = new Size(350, 110);
-            panelConexion.Location = new Point(this.ClientSize.Width - 360, 10);
-            panelConexion.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            panelConexion.BackColor = Color.FromArgb(240, 240, 240);
-            panelConexion.BorderStyle = BorderStyle.FixedSingle;
+            _seguimiento = seguimiento;
+            this.InitializeComponent();
+            this.Icon = MarcaAplicacion.Icono;
 
-            // Bot�n de configuraci�n (?)
-            btnConfiguracion = new Button();
-            btnConfiguracion.Size = new Size(35, 35);
-            btnConfiguracion.Location = new Point(305, 10);
-            btnConfiguracion.Text = "?";
-            btnConfiguracion.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
-            btnConfiguracion.BackColor = Color.FromArgb(0, 51, 102);
-            btnConfiguracion.ForeColor = Color.White;
-            btnConfiguracion.FlatStyle = FlatStyle.Flat;
-            btnConfiguracion.FlatAppearance.BorderSize = 0;
-            btnConfiguracion.Cursor = Cursors.Hand;
-            btnConfiguracion.Click += BtnConfiguracion_Click;
-            panelConexion.Controls.Add(btnConfiguracion);
+            _margenHeader = this.panelHeader.Height / 6;
+            int tamanoLogo = this.panelHeader.Height - 2 * _margenHeader;
+            var logo = new PictureBox
+            {
+                Name = "logoAplicacion",
+                Image = MarcaAplicacion.Logo,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Location = new Point(_margenHeader, _margenHeader),
+                Size = new Size(tamanoLogo, tamanoLogo)
+            };
+            this.panelHeader.Controls.Add(logo);
 
-            // Label de estado de conexi�n
-            lblEstadoConexion = new Label();
-            lblEstadoConexion.AutoSize = false;
-            lblEstadoConexion.Size = new Size(200, 25);
-            lblEstadoConexion.Location = new Point(10, 10);
-            lblEstadoConexion.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblEstadoConexion.Text = "? Desconectado";
-            lblEstadoConexion.ForeColor = Color.Red;
-            panelConexion.Controls.Add(lblEstadoConexion);
+            _tamanoBotonBase = this.panelHeader.Height / 2;
+            _botonMensajes = new Button
+            {
+                Name = "botonMensajesCatalogo",
+                Text = "",
+                AccessibleName = "Mensajes del generador",
+                BackColor = Color.FromArgb(15, 78, 130),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Size = new Size(_tamanoBotonBase, _tamanoBotonBase),
+                Location = new Point(this.panelHeader.Width - _margenHeader - _tamanoBotonBase,
+                    (this.panelHeader.Height - _tamanoBotonBase) / 2),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Cursor = Cursors.Hand
+            };
+            _botonMensajes.FlatAppearance.BorderSize = 0;
+            _botonMensajes.Paint += BotonMensajes_Paint;
+            this.panelHeader.Controls.Add(_botonMensajes);
 
-            // Progress Bar de sincronizaci�n
-            progressBarSync = new ProgressBar();
-            progressBarSync.Size = new Size(280, 20);
-            progressBarSync.Location = new Point(10, 40);
-            progressBarSync.Style = ProgressBarStyle.Continuous;
-            progressBarSync.Value = 0;
-            progressBarSync.Visible = false;
-            panelConexion.Controls.Add(progressBarSync);
+            if (this.components == null)
+                this.components = new Container();
+            _historial = new HistorialCatalogo(_seguimiento);
+            _historial.ActualizacionSolicitada += (sender, e) => AbrirSincronizacion(this);
+            this.components.Add(_historial);
+            _ayudaMensajes = new ToolTip(this.components);
+            _ayudaMensajes.SetToolTip(_botonMensajes, _botonMensajes.AccessibleName);
 
-            // Label de �ltimo dato recibido
-            lblUltimoDato = new Label();
-            lblUltimoDato.AutoSize = false;
-            lblUltimoDato.Size = new Size(280, 40);
-            lblUltimoDato.Location = new Point(10, 65);
-            lblUltimoDato.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
-            lblUltimoDato.ForeColor = Color.Gray;
-            lblUltimoDato.Text = "Sin actividad reciente";
-            panelConexion.Controls.Add(lblUltimoDato);
+            _botonMensajes.MouseEnter += BotonMensajes_MouseEnter;
+            _botonMensajes.MouseLeave += BotonMensajes_MouseLeave;
 
-            // Agregar el panel al formulario (sobre el header)
-            this.Controls.Add(panelConexion);
-            panelConexion.BringToFront();
+            _botonMensajes.Click += (sender, e) =>
+            {
+                DetenerParpadeoBarraTareas();
+                _historial.Alternar(_botonMensajes);
+            };
 
-            // Timer para actualizar el estado de conexi�n cada segundo
-            timerConexion = new Timer();
-            timerConexion.Interval = 1000;
-            timerConexion.Tick += TimerConexion_Tick;
-            timerConexion.Start();
+            this.Activated += (sender, e) => DetenerParpadeoBarraTareas();
 
-            // Timer para animar el progress bar durante sincronizaci�n
-            timerProgressBar = new Timer();
-            timerProgressBar.Interval = 50;
-            timerProgressBar.Tick += TimerProgressBar_Tick;
+            if (_seguimiento != null)
+            {
+                _seguimiento.NotificacionEstadoCambiado += Seguimiento_NotificacionEstadoCambiado;
+            }
 
-            // Suscribirse a eventos del WebSocket
             if (WebSocketClient.Instance != null)
             {
-                WebSocketClient.Instance.ConnectionStatusChanged += WebSocket_ConnectionStatusChanged;
-                WebSocketClient.Instance.MessageReceived += WebSocket_MessageReceived;
-                WebSocketClient.Instance.ErrorOccurred += WebSocket_ErrorOccurred;
-            }
-
-            // Actualizar estado inicial
-            ActualizarEstadoConexion();
-        }
-
-        /// <summary>
-        /// Timer tick para animar el progress bar durante sincronizaci�n
-        /// </summary>
-        private void TimerProgressBar_Tick(object sender, EventArgs e)
-        {
-            if (progressBarSync.Value < 100)
-            {
-                progressBarSync.Value += 5;
-            }
-            else
-            {
-                progressBarSync.Value = 0;
-            }
-        }
-
-        /// <summary>
-        /// Actualiza el indicador visual de conexi�n
-        /// </summary>
-        private void ActualizarEstadoConexion()
-        {
-            if (lblEstadoConexion == null) return;
-
-            if (this.InvokeRequired)
-            {
-                this.Invoke(new Action(ActualizarEstadoConexion));
-                return;
-            }
-
-            bool conectado = WebSocketClient.Instance != null && WebSocketClient.Instance.IsConnected;
-
-            if (conectado)
-            {
-                lblEstadoConexion.Text = "? Conectado";
-                lblEstadoConexion.ForeColor = Color.FromArgb(76, 175, 80); // Verde
-                panelConexion.BackColor = Color.FromArgb(230, 255, 230); // Fondo verde claro
-            }
-            else
-            {
-                lblEstadoConexion.Text = "? Desconectado";
-                lblEstadoConexion.ForeColor = Color.Red;
-                panelConexion.BackColor = Color.FromArgb(255, 230, 230); // Fondo rojo claro
-                progressBarSync.Visible = false;
-                timerProgressBar.Stop();
-            }
-        }
-
-        /// <summary>
-        /// Timer tick - actualiza peri�dicamente el estado de conexi�n
-        /// </summary>
-        private void TimerConexion_Tick(object sender, EventArgs e)
-        {
-            ActualizarEstadoConexion();
-        }
-
-        /// <summary>
-        /// Evento cuando cambia el estado de conexi�n del WebSocket
-        /// </summary>
-        private void WebSocket_ConnectionStatusChanged(object sender, bool conectado)
-        {
-            ActualizarEstadoConexion();
-
-            if (conectado)
-            {
-                // Mostrar progress bar durante sincronizaci�n inicial
-                if (this.InvokeRequired)
+                WebSocketClient.Instance.CatalogRefreshed += (sender, modulo) =>
                 {
-                    this.Invoke(new Action(() =>
+                    _seguimiento?.VerificarInmediato();
+                };
+                WebSocketClient.Instance.MessageReceived += (sender, msg) =>
+                {
+                    _seguimiento?.VerificarInmediato();
+                };
+            }
+
+            AjustarAnchoTitulos();
+        }
+
+        internal async Task AvisarCambioCatalogoAsync(CancellationToken token)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            var mostrado = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (token.Register(() => mostrado.TrySetResult(false)))
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed || token.IsCancellationRequested || _sincronizacionAbierta)
                     {
-                        progressBarSync.Visible = true;
-                        progressBarSync.Value = 0;
-                        timerProgressBar.Start();
-                        lblUltimoDato.Text = "Sincronizando datos iniciales...";
-                    }));
-                }
-                else
+                        mostrado.TrySetResult(false);
+                        return;
+                    }
+                    try
+                    {
+                        var propietario = Form.ActiveForm ?? this;
+                        var decision = MessageBox.Show(propietario,
+                            "Hay cambios recientes en la información del portal. ¿Deseas actualizar el catálogo ahora?\n\n" +
+                            "Puedes actualizar más tarde desde Mensajes del generador. Si sigue pendiente, se te volverá a preguntar al abrir el programa.",
+                            "Actualización del catálogo", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                            MessageBoxDefaultButton.Button2);
+                        if (decision == DialogResult.Yes)
+                            AbrirSincronizacion(propietario);
+                        mostrado.TrySetResult(true);
+                    }
+                    catch (Exception ex) { mostrado.TrySetException(ex); }
+                }));
+                await mostrado.Task.ConfigureAwait(false);
+            }
+        }
+
+        private void AbrirSincronizacion(IWin32Window propietario)
+        {
+            if (_sincronizacionAbierta) return;
+            _sincronizacionAbierta = true;
+            try
+            {
+                using (var ventana = new frm_Sincronizacion(_seguimiento))
+                    ventana.ShowDialog(propietario);
+            }
+            finally { _sincronizacionAbierta = false; }
+        }
+
+        private void AjustarAnchoTitulos()
+        {
+            if (_botonMensajes == null) return;
+            foreach (Label titulo in new[] { this.labelTitle, this.labelSubtitle })
+            {
+                if (titulo != null && !titulo.IsDisposed)
                 {
-                    progressBarSync.Visible = true;
-                    progressBarSync.Value = 0;
-                    timerProgressBar.Start();
-                    lblUltimoDato.Text = "Sincronizando datos iniciales...";
+                    int logoDerecha = _margenHeader + (this.panelHeader.Height - 2 * _margenHeader);
+                    titulo.Left = logoDerecha + _margenHeader;
+                    titulo.Width = _botonMensajes.Left - titulo.Left - _margenHeader;
+                    titulo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 }
             }
         }
 
-        /// <summary>
-        /// Evento cuando se recibe un mensaje del WebSocket
-        /// Muestra el �ltimo dato recibido y anima el progress bar
-        /// </summary>
-        private void WebSocket_MessageReceived(object sender, string mensaje)
+        private void BotonMensajes_Paint(object sender, PaintEventArgs e)
         {
-            if (this.InvokeRequired)
+            var btn = (Button)sender;
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            // 1. Dibujar el sobre centrado idéntico siempre
+            using (var fontSobre = new Font("Segoe UI Symbol", 18F, FontStyle.Regular))
+            using (var brushTexto = new SolidBrush(btn.ForeColor))
+            using (var sf = new StringFormat
             {
-                this.Invoke(new Action(() => WebSocket_MessageReceived(sender, mensaje)));
-                return;
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center
+            })
+            {
+                var rectSobre = new Rectangle(0, 0, btn.Width, btn.Height);
+                g.DrawString("\u2709", fontSobre, brushTexto, rectSobre, sf);
             }
 
-            // Mostrar animaci�n de progress bar brevemente
-            progressBarSync.Visible = true;
-            progressBarSync.Value = 100;
-
-            // Actualizar label con el mensaje recibido
-            if (mensaje.Contains("Sincronizaci�n inicial completada"))
+            // 2. Mostrar el número exacto de mensajes sin leer en la esquina superior derecha.
+            if (_alertasActuales > 0)
             {
-                lblUltimoDato.Text = "? Sincronizaci�n completada";
-                lblUltimoDato.ForeColor = Color.FromArgb(76, 175, 80);
-
-                // Ocultar progress bar despu�s de 2 segundos
-                Timer tempTimer = new Timer();
-                tempTimer.Interval = 2000;
-                tempTimer.Tick += (s, args) =>
+                string textoBadge = _alertasActuales.ToString();
+                int diametro = Math.Max(20, Math.Min(24, btn.Height / 3 + 4));
+                int paddingBadge = 3;
+                using (var fontNumero = new Font("Segoe UI", 8.5F, FontStyle.Bold))
+                using (var brushBadge = new SolidBrush(Color.White))
+                using (var penBorde = new Pen(Color.FromArgb(220, 53, 69), 2f))
+                using (var brushNumero = new SolidBrush(Color.FromArgb(220, 53, 69)))
+                using (var sfBadge = new StringFormat
                 {
-                    progressBarSync.Visible = false;
-                    timerProgressBar.Stop();
-                    tempTimer.Stop();
-                    tempTimer.Dispose();
-                };
-                tempTimer.Start();
+                    Alignment = StringAlignment.Center,
+                    LineAlignment = StringAlignment.Center
+                })
+                {
+                    int ancho = Math.Max(diametro, TextRenderer.MeasureText(textoBadge, fontNumero).Width + 3);
+                    var rectBadge = new Rectangle(btn.Width - ancho - paddingBadge, paddingBadge, ancho, diametro);
+                    // Fondo blanco, borde rojo y número centrado.
+                    g.FillEllipse(brushBadge, rectBadge);
+                    g.DrawEllipse(penBorde, rectBadge);
+                    g.DrawString(textoBadge, fontNumero, brushNumero, rectBadge, sfBadge);
+                }
+            }
+        }
+
+        private void BotonMensajes_MouseEnter(object sender, EventArgs e)
+        {
+            if (_botonMensajes == null) return;
+            if (_alertasActuales > 0)
+                _botonMensajes.BackColor = Color.FromArgb(235, 70, 85);
+            else
+                _botonMensajes.BackColor = Color.FromArgb(25, 100, 160);
+            _botonMensajes.Invalidate();
+        }
+
+        private void BotonMensajes_MouseLeave(object sender, EventArgs e)
+        {
+            if (_botonMensajes == null) return;
+            if (_alertasActuales > 0)
+                _botonMensajes.BackColor = Color.FromArgb(220, 53, 69);
+            else
+                _botonMensajes.BackColor = Color.FromArgb(15, 78, 130);
+            _botonMensajes.Invalidate();
+        }
+
+        private void Seguimiento_NotificacionEstadoCambiado(object sender, NotificacionEstadoEventArgs e)
+        {
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+
+            if (this.InvokeRequired)
+            {
+                try
+                {
+                    this.BeginInvoke(new Action(() => ActualizarVisualNotificacion(e)));
+                }
+                catch (ObjectDisposedException) { }
             }
             else
             {
-                // Mostrar mensaje abreviado
-                string mensajeCorto = mensaje.Length > 40 ? mensaje.Substring(0, 40) + "..." : mensaje;
-                lblUltimoDato.Text = $"Recibido: {mensajeCorto}";
-                lblUltimoDato.ForeColor = Color.FromArgb(0, 51, 102);
-
-                // Animar progress bar brevemente
-                progressBarSync.Value = 0;
-                timerProgressBar.Start();
-
-                Timer hideTimer = new Timer();
-                hideTimer.Interval = 1500;
-                hideTimer.Tick += (s, args) =>
-                {
-                    timerProgressBar.Stop();
-                    progressBarSync.Visible = false;
-                    hideTimer.Stop();
-                    hideTimer.Dispose();
-                };
-                hideTimer.Start();
+                ActualizarVisualNotificacion(e);
             }
-
-            // Agregar timestamp
-            lblUltimoDato.Text += $"\n{DateTime.Now:HH:mm:ss}";
         }
 
-        /// <summary>
-        /// Evento cuando ocurre un error en el WebSocket
-        /// </summary>
-        private void WebSocket_ErrorOccurred(object sender, string error)
+        private void ActualizarVisualNotificacion(NotificacionEstadoEventArgs estado)
         {
-            if (this.InvokeRequired)
+            if (_botonMensajes == null || _botonMensajes.IsDisposed) return;
+
+            int cantidad = estado.MensajesSinLeer;
+            bool hayNovedad = cantidad > _alertasActuales || estado.ModulosPendientes.Except(_modulosPendientes).Any();
+            _alertasActuales = cantidad;
+            _modulosPendientes = estado.ModulosPendientes;
+            _historial.MostrarEstado(cantidad, _modulosPendientes);
+
+            if (cantidad > 0)
             {
-                this.Invoke(new Action(() => WebSocket_ErrorOccurred(sender, error)));
-                return;
+                _botonMensajes.BackColor = Color.FromArgb(220, 53, 69);
+                string mensajeAyuda = cantidad == 1 ? "1 mensaje sin leer" : $"{cantidad} mensajes sin leer";
+                _ayudaMensajes?.SetToolTip(_botonMensajes, mensajeAyuda);
+            }
+            else
+            {
+                _botonMensajes.BackColor = Color.FromArgb(15, 78, 130);
+                _ayudaMensajes?.SetToolTip(_botonMensajes, "Mensajes del generador");
             }
 
-            lblUltimoDato.Text = $"? Error: {(error.Length > 30 ? error.Substring(0, 30) + "..." : error)}";
-            lblUltimoDato.ForeColor = Color.Red;
-            progressBarSync.Visible = false;
-            timerProgressBar.Stop();
+            if (hayNovedad && (Form.ActiveForm != this || this.WindowState == FormWindowState.Minimized))
+                IniciarParpadeoBarraTareas();
+            if (cantidad == 0 && _modulosPendientes.Length == 0)
+                DetenerParpadeoBarraTareas();
+            _botonMensajes.Invalidate();
         }
 
-        /// <summary>
-        /// Evento clic del bot�n de configuraci�n
-        /// Abre el formulario de configuraci�n de conexi�n
-        /// </summary>
-        private void BtnConfiguracion_Click(object sender, EventArgs e)
+        private void IniciarParpadeoBarraTareas()
         {
-            frm_Configuracion formConfig = new frm_Configuracion();
-            formConfig.ShowDialog(this);
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            try
+            {
+                _estaParpadeando = true;
+                FLASHWINFO fi = new FLASHWINFO();
+                fi.cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO));
+                fi.hwnd = this.Handle;
+                fi.dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG;
+                fi.uCount = uint.MaxValue;
+                fi.dwTimeout = 0;
+                FlashWindowEx(ref fi);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Notificaciones] Error al activar parpadeo: {ex.Message}");
+            }
+        }
+
+        private void DetenerParpadeoBarraTareas()
+        {
+            if (this.IsDisposed || !this.IsHandleCreated || !_estaParpadeando) return;
+            try
+            {
+                _estaParpadeando = false;
+                FLASHWINFO fi = new FLASHWINFO();
+                fi.cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO));
+                fi.hwnd = this.Handle;
+                fi.dwFlags = FLASHW_STOP;
+                fi.uCount = 0;
+                fi.dwTimeout = 0;
+                FlashWindowEx(ref fi);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Notificaciones] Error al detener parpadeo: {ex.Message}");
+            }
         }
 
         /// <summary>
-        /// Evento clic del men� PTI
-        /// Abre el formulario para generar etiquetas tipo PTI (Producci�n Tienda Industrial)
+        /// Evento clic del menú PTI
+        /// Abre el formulario para generar etiquetas tipo PTI (Producción Tienda Industrial)
         /// </summary>
-        /// <param name="sender">Objeto que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
         private async void pTIToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            using (var syncForm = new frm_Sincronizacion())
-            {
-                var result = syncForm.ShowDialog();
-                if (result == DialogResult.OK)
-                {
-                    frm_generador frm_generador = new frm_generador();
-                    frm_generador.Show();
-                }
-                else
-                {
-                    MessageBox.Show("Error al sincronizar datos:\n" + syncForm.ErrorMessage, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-            }
+            frm_generador frm_generador = new frm_generador(_seguimiento);
+            frm_generador.Show();
         }
 
         /// <summary>
-        /// Evento clic del men� VENTANA
-        /// Abre el formulario para generar etiquetas tipo VENTANA (etiquetas de ventana est�ndar)
+        /// Evento clic del menú VENTANA
+        /// Abre el formulario para generar etiquetas tipo VENTANA (etiquetas de ventana estándar)
         /// </summary>
-        /// <param name="sender">Objeto que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
         private void vENTANAToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            frm_generadorVentana frm_generadorVentana = new frm_generadorVentana();
+            frm_generadorVentana frm_generadorVentana = new frm_generadorVentana(_seguimiento);
             frm_generadorVentana.Show();
         }
 
         /// <summary>
         /// Evento de carga del formulario principal
-        /// Se ejecuta cuando el formulario se carga por primera vez
         /// </summary>
-        /// <param name="sender">Objeto que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
-        private void Principal_Load(object sender, EventArgs e)
+        private async void Principal_Load(object sender, EventArgs e)
         {
-            ActualizarEstadoConexion();
-            // Depuración: mensaje antes de mostrar la ventana de sincronización
-            // MessageBox.Show("Mostrando ventana de sincronización", "Depuración");
-            using (var syncForm = new frm_Sincronizacion())
-            {
-                var result = syncForm.ShowDialog();
-                if (result != DialogResult.OK)
-                {
-                    MessageBox.Show("Error al sincronizar datos:\n" + syncForm.ErrorMessage, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-            }
         }
 
         /// <summary>
-        /// Evento cuando el mouse entra en el �rea de un bot�n
-        /// Cambia el color de fondo del bot�n a verde para indicar hover
+        /// Evento cuando el mouse entra en el área de un botón
         /// </summary>
-        /// <param name="sender">Bot�n que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
         private void Button_MouseEnter(object sender, EventArgs e)
         {
             Button btn = sender as Button;
             if (btn != null)
             {
-                // Cambia a color verde claro cuando el mouse est� sobre el bot�n
                 btn.BackColor = Color.FromArgb(76, 175, 80);
             }
         }
 
         /// <summary>
-        /// Evento cuando el mouse sale del �rea de un bot�n
-        /// Restaura el color de fondo del bot�n al color original azul oscuro
+        /// Evento cuando el mouse sale del área de un botón
         /// </summary>
-        /// <param name="sender">Bot�n que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
         private void Button_MouseLeave(object sender, EventArgs e)
         {
             Button btn = sender as Button;
             if (btn != null)
             {
-                // Restaura al color azul oscuro original
                 btn.BackColor = Color.FromArgb(0, 51, 102);
             }
         }
 
         /// <summary>
-        /// Evento clic del men� VENTANA CITRICOS
-        /// Abre el formulario para generar etiquetas especiales de ventana para productos c�tricos
+        /// Evento clic del menú VENTANA CITRICOS
+        /// Abre el formulario para generar etiquetas especiales de ventana para productos cítricos
         /// </summary>
-        /// <param name="sender">Objeto que dispar� el evento</param>
-        /// <param name="e">Argumentos del evento</param>
         private void vENTANACITRICOSToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            frm_generadorVentana_Citricos frm_generadorVentana_Citricos = new frm_generadorVentana_Citricos();
+            frm_generadorVentana_Citricos frm_generadorVentana_Citricos = new frm_generadorVentana_Citricos(_seguimiento);
             frm_generadorVentana_Citricos.Show();
         }
 
@@ -398,65 +412,17 @@ namespace WindowsFormsApplication1
         /// </summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (timerConexion != null)
+            DetenerParpadeoBarraTareas();
+            if (_seguimiento != null)
             {
-                timerConexion.Stop();
-                timerConexion.Dispose();
+                _seguimiento.NotificacionEstadoCambiado -= Seguimiento_NotificacionEstadoCambiado;
             }
-
-            if (timerProgressBar != null)
-            {
-                timerProgressBar.Stop();
-                timerProgressBar.Dispose();
-            }
-
-            if (WebSocketClient.Instance != null)
-            {
-                WebSocketClient.Instance.ConnectionStatusChanged -= WebSocket_ConnectionStatusChanged;
-                WebSocketClient.Instance.MessageReceived -= WebSocket_MessageReceived;
-                WebSocketClient.Instance.ErrorOccurred -= WebSocket_ErrorOccurred;
-            }
-
             base.OnFormClosing(e);
         }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            SincronizarDatosApi();
-        }
-
-        private async void SincronizarDatosApi()
-        {
-            // Mostrar ProgressBar en modo indeterminado (Marquee)
-            progressBarSync.Style = ProgressBarStyle.Marquee;
-            progressBarSync.MarqueeAnimationSpeed = 30;
-            progressBarSync.Visible = true;
-
-            labelInstrucciones.Text = "Sincronizando datos con la API...";
-            labelInstrucciones.ForeColor = Color.Orange;
-            Console.WriteLine("Iniciando sincronizaci�n con la API...");
-
-            var resultado = await HttpSyncClient.Instance.SincronizarTodoAsync();
-
-            // Ocultar ProgressBar y restaurar estilo
-            progressBarSync.Visible = false;
-            progressBarSync.Style = ProgressBarStyle.Continuous;
-            progressBarSync.MarqueeAnimationSpeed = 0;
-
-            if (resultado.success)
-            {
-                labelInstrucciones.Text = "? Sincronizaci�n exitosa";
-                labelInstrucciones.ForeColor = Color.Green;
-                Console.WriteLine("Sincronizaci�n exitosa.");
-            }
-            else
-            {
-                labelInstrucciones.Text = "? Error en sincronizaci�n";
-                labelInstrucciones.ForeColor = Color.Red;
-                MessageBox.Show($"Error al sincronizar datos: {resultado.message}", "Sincronizaci�n", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                Console.WriteLine("Error en sincronizaci�n: " + resultado.message);
-            }
         }
     }
 }
