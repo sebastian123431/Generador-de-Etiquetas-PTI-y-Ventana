@@ -1,0 +1,101 @@
+<article class="manual-section" id="sec-campos-pti" role="tabpanel" aria-labelledby="manual-tab-campos-pti" data-section="campos-pti">
+  <div class="manual-section-head manual-feature">
+    <div>
+      <h3>Campos de la etiqueta PTI</h3>
+      <p>Busca el dato que ves en la etiqueta para saber qué significa y qué debes elegir o escribir. Los números son de una etiqueta de ejemplo. Para trabajar, usa los datos de la pauta y de la tarja de tu turno.</p>
+    </div>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="simulador">
+      <i class="bi bi-play-circle" aria-hidden="true"></i> Ver los campos en el simulador
+    </button>
+  </div>
+
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-upc-scan" aria-hidden="true"></i> Barra superior · GTIN, fecha y lote</h4>
+      <dl class="mb-0">
+        <dt>(01) GTIN</dt>
+        <dd>Es el número de 14 dígitos que identifica la presentación de la fruta. Elige el <strong>GTIN</strong> indicado en la pauta para esa variedad y tipo de peso. En el ejemplo es <strong>17808771834912</strong>.</dd>
+        <dt>(13) Fecha de embalaje</dt>
+        <dd>Es el día en que se embaló. Escribe la <strong>Fecha Agri.</strong> y el programa la convierte a <strong>AAMMDD</strong> (año, mes y día). Con la temporada <strong>2026/2027</strong>, <strong>0202</strong> se convierte en <strong>261202</strong>, el 2 de diciembre de 2026.</dd>
+        <dt>(10) Código de lote</dt>
+        <dd>Permite identificar de qué fruta salió la caja. El programa junta el CSG del productor <strong>90367</strong>, el código interno de <strong>Variedad Imprime</strong> <strong>11</strong> y el lote <strong>0406</strong>. En el ejemplo queda <strong>90367110406</strong>.</dd>
+      </dl>
+      <p class="mt-2">Los números entre paréntesis indican qué dato viene a continuación. El programa los coloca al generar la barra.</p>
+    </section>
+
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-box-seam" aria-hidden="true"></i> Nombre de la fruta y peso</h4>
+      <dl class="mb-0">
+        <dt>Especie y color</dt>
+        <dd>Es la descripción del producto. Revisa el campo <strong>Color</strong> después de elegir el lote y el SdP. <strong>Table Grapes, Green Seedless</strong> significa uva de mesa verde sin semillas.</dd>
+        <dt>Variedad y Variedad Imprime</dt>
+        <dd>En <strong>Variedad</strong>, elige la fruta de la tarja. En <strong>Variedad Imprime</strong>, elige el nombre para la etiqueta. La opción <strong>11 Arrafifteen - Arra15</strong> imprime <strong>Arrafifteen - Arra15</strong>. Su código <strong>Var Interno</strong> es <strong>11</strong> y forma parte de la barra superior.</dd>
+        <dt>Peso de embalaje</dt>
+        <dd>Es el peso neto de la fruta al embalar. Elígelo en <strong>Peso</strong> según la pauta. Por ejemplo, <strong>18 lb - 8,2 kg</strong> aparece junto a <strong>Net weight when packed</strong>.</dd>
+        <dt>Es Peso Fijo</dt>
+        <dd>Marca la casilla si la pauta indica una presentación de peso fijo. Después elige el GTIN y el embalaje de esa presentación. En peso fijo se oculta el texto <strong>PLU #</strong>.</dd>
+      </dl>
+    </section>
+
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-geo-alt" aria-hidden="true"></i> Origen de la fruta y del embalaje</h4>
+      <dl class="mb-0">
+        <dt>Productor y CSG</dt>
+        <dd>El <strong>CSG</strong> es el código del productor. Elige el <strong>Productor</strong> que aparece en la tarja y verifica su código en la imagen. En el ejemplo se ve <strong>CSG: 90367</strong>. Conserva los ceros que traiga el código registrado.</dd>
+        <dt>Packing y CSP</dt>
+        <dd>El <strong>CSP</strong> identifica el packing. Selecciona el <strong>Packing</strong> donde se embaló la fruta y verifica el CSP de su ficha. En el ejemplo se ve <strong>CSP: 107131</strong>.</dd>
+        <dt>SdP</dt>
+        <dd>Es el código del sitio de producción de la fruta. Elige el <strong>SdP</strong> confirmado para ese productor, variedad y lote. En el ejemplo es <strong>60211</strong>. Si hay dos opciones, confirma con la persona a cargo cuál corresponde a la fruta de la línea.</dd>
+        <dt>Región, provincia y comuna</dt>
+        <dd>Son los nombres que se leen en <strong>Grower</strong> (productor), <strong>Packing</strong> y <strong>SdP</strong>. Este formato usa la <strong>Ubicación</strong> del packing para las tres filas. El ejemplo dice <strong>Atacama, Copiapó, Tierra Amarilla</strong>.</dd>
+        <dt>GGN</dt>
+        <dd>Identifica al productor o empresa en GLOBALG.A.P. En el portal, revisa <strong>GGN</strong> en <strong>Ubicación</strong> de la ficha del packing. En el ejemplo es <strong>4049928844026</strong>.</dd>
+        <dt>GLN</dt>
+        <dd>Es el número que identifica la ubicación. Revisa el campo <strong>GLN</strong> en la misma ficha. En el ejemplo es <strong>7808771800002</strong>.</dd>
+      </dl>
+    </section>
+
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Calibre, embalaje y datos del turno</h4>
+      <dl class="mb-0">
+        <dt>Calibre</dt>
+        <dd>Indica el tamaño de la fruta. Elige <strong>Calibre (SAG)</strong> tal como figura en la pauta. Si dice <strong>XXJ</strong>, la etiqueta muestra <strong>Size: XXJ</strong>.</dd>
+        <dt>Tipo de embalaje</dt>
+        <dd>Identifica la forma de embalar o el envase. En <strong>Tipo Embalaje</strong>, elige el código de la pauta. El ejemplo muestra <strong>BZU01KR</strong>.</dd>
+        <dt>Fecha agrícola</dt>
+        <dd>Es el código de cuatro dígitos que copias en <strong>Fecha Agri.</strong> Los dos primeros indican el período y los dos últimos el día. <strong>0202</strong> significa período <strong>02</strong> (diciembre), día <strong>02</strong>. Los períodos son <strong>01</strong> noviembre, <strong>02</strong> diciembre, <strong>03</strong> enero, <strong>04</strong> febrero, <strong>05</strong> marzo, <strong>06</strong> abril y <strong>07</strong> mayo. Por ejemplo, <strong>0305</strong> es el 5 de enero del año siguiente al inicio de la temporada.</dd>
+        <dt>Lote</dt>
+        <dd>Identifica la partida. Selecciona el <strong>Lote</strong> de la tarja, con los ceros del comienzo. En el ejemplo es <strong>0406</strong>.</dd>
+        <dt>Línea de proceso</dt>
+        <dd>Identifica la línea que está embalando. Escribe dos caracteres, letras o números, según la pauta. Usa <strong>09</strong> para la línea 9. Con la fecha y el lote del ejemplo, queda <strong>0202 / 040609</strong>.</dd>
+        <dt>Categoría</dt>
+        <dd>Es la clasificación de la fruta. Revisa <strong>CAT (SAG)</strong> en la pauta. El formato de la imagen imprime <strong>Cat 1 / US #1</strong>.</dd>
+      </dl>
+    </section>
+
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-upc" aria-hidden="true"></i> Barra inferior · PLU y código de bolsa</h4>
+      <dl class="mb-0">
+        <dt>PLU del empaque</dt>
+        <dd>Es el código corto del producto. Cuando corresponda, se guarda en el campo <strong>PLU (4 dígitos)</strong> de la ficha del GTIN. En la etiqueta del ejemplo se lee <strong>PLU #3491</strong>.</dd>
+        <dt>Código de bolsa (PLU Bar Data)</dt>
+        <dd>Es el número completo que va debajo de la barra inferior. En el ejemplo es <strong>841139100007</strong>. Revísalo en <strong>Código de bolsa habitual</strong> del GTIN o en <strong>Enlazar → Excepciones de código de bolsa</strong> si ese embalaje usa otro número.</dd>
+      </dl>
+      <p class="mt-2">Con <strong>GRANEL</strong>, se omite la barra inferior. Para los demás embalajes, compárala con el número del envase que vas a usar.</p>
+    </section>
+
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-calendar-check" aria-hidden="true"></i> Pack Date, Voice Pick y texto del pie</h4>
+      <dl class="mb-0">
+        <dt>Pack Date (Fecha Walmart)</dt>
+        <dd>Es la fecha de embalaje con el mes en inglés. Se completa al escribir la <strong>Fecha Agri.</strong> En el ejemplo sale <strong>Dec 02</strong>, que significa 2 de diciembre.</dd>
+        <dt>Voice Pick Code</dt>
+        <dd>Es el código que se lee en el recuadro negro. El programa lo calcula a partir del GTIN y del código de lote de la barra superior. En el ejemplo es <strong>4869</strong> y se ve el <strong>69</strong> en grande.</dd>
+        <dt>Origen, tratamiento y exportador</dt>
+        <dd><strong>Produce of Chile</strong> indica el país. La leyenda sobre el tratamiento y los datos de <strong>Frutícola y Exportadora Atacama</strong> vienen en el formato. Revisa ese texto en la imagen si la pauta pide esta etiqueta.</dd>
+      </dl>
+    </section>
+  </div>
+
+  <p class="manual-note">Antes de usar la imagen, comprueba en <strong>Vista previa</strong> el GTIN superior, el código de bolsa, la fecha, el lote, la línea y los códigos de origen. Si corriges algún dato, genera otra vista previa para ver el cambio.</p>
+</article>

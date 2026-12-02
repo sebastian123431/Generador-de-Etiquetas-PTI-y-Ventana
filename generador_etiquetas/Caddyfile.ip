@@ -1,0 +1,25 @@
+{
+	default_sni {$PTI_PUBLIC_IP}
+}
+
+{$PTI_PUBLIC_IP} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	handle_path /static/* {
+		root * ./staticfiles
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
+}

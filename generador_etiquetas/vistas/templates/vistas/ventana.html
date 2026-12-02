@@ -1,0 +1,441 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generador de Etiquetas - Ventana</title>
+  <link rel="icon" type="image/png" href="{% static 'vistas/img/logo-pti.png' %}?v=2">
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <!-- Enterprise Design System -->
+  <link rel="stylesheet" href="{% static 'vistas/css/enterprise_pti.css' %}">
+  <link rel="stylesheet" href="{% static 'vistas/css/portal.css' %}?v=2">
+  <script defer src="{% static 'vistas/js/modal_catalogo.js' %}?v=3"></script>
+</head>
+
+<body class="portal" data-page="ventana">
+  <!-- CSRF token para fetch() (POST JSON) -->
+  <form id="csrfFormVentana" style="display:none;">{% csrf_token %}</form>
+
+  {% include 'vistas/cabecera_portal.html' with pagina='ventana' %}
+
+  <!-- Contenido Central -->
+  <main class="portal-wrap portal-main" id="contenido" tabindex="-1">
+    <header class="portal-page-head">
+      <div>
+        <h1>Ventana</h1>
+        <p>Busca, cambia o enlaza los datos de las etiquetas de Ventana.</p>
+      </div>
+    </header>
+
+    <!-- Pestañas de Navegación del Módulo -->
+    <div class="ep-tabs">
+      <button type="button" class="ep-tab-btn active" data-tab="catalogsTab" aria-controls="catalogsTab" aria-pressed="true">
+        <i class="bi bi-database" aria-hidden="true"></i> Datos
+      </button>
+      <button type="button" class="ep-tab-btn" data-tab="trazaTab" aria-controls="trazaTab" aria-pressed="false">
+        <i class="bi bi-diagram-3" aria-hidden="true"></i> Enlaces
+      </button>
+    </div>
+
+    <!-- Pestaña 1: Catálogos Maestros -->
+    <section id="catalogsTab" class="ep-tab-content active portal-panel" aria-labelledby="ventana-catalogo">
+      <div class="portal-panel-header">
+        <h2 id="ventana-catalogo">Datos</h2>
+        <div class="portal-actions" id="ventana-catalog-actions">
+          <button type="button" class="portal-button portal-button-primary" data-action="add">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar
+          </button>
+          <button type="button" class="portal-button" data-action="edit">
+            <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+          </button>
+          <button type="button" class="portal-button" data-action="link">
+            <i class="bi bi-diagram-3" aria-hidden="true"></i> Enlazar
+          </button>
+          <button type="button" class="portal-button portal-button-danger" data-action="delete">
+            <i class="bi bi-trash3" aria-hidden="true"></i> Eliminar
+          </button>
+        </div>
+      </div>
+
+      <!-- Explorador interactivo -->
+      <div class="portal-filters">
+        <div>
+          <label class="ep-form-label" for="ventanaCatalogExplorerModel">Tipo de dato</label>
+          <select id="ventanaCatalogExplorerModel" class="ep-form-select">
+            {% for m in catalog_models %}
+              <option value="{{ m.key }}">{{ m.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="ep-form-label" for="ventanaCatalogExplorerSearch">Buscar</label>
+          <div class="portal-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" id="ventanaCatalogExplorerSearch" class="form-control" placeholder="Nombre o código">
+          </div>
+        </div>
+      </div>
+
+      <div class="portal-table-wrap table-responsive" role="region" aria-label="Lista de datos" tabindex="0">
+        <table class="portal-table portal-catalog-table portal-catalog-table-orderable">
+          <thead>
+            <tr>
+              <th scope="col" class="portal-table-order" title="Orden">
+                <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+                <span class="visually-hidden">Orden</span>
+              </th>
+              <th scope="col" class="portal-table-id" title="Número del dato">N.º</th>
+              <th scope="col">Nombre o código</th>
+              <th scope="col" class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="ventanaCatalogExplorerTableBody">
+            <tr><td colspan="4" class="text-center py-4 text-muted">Cargando datos…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Pestaña 2: Trazabilidad -->
+    <section id="trazaTab" class="ep-tab-content portal-panel" aria-labelledby="ventana-traza">
+      <div class="portal-panel-header">
+        <h2 id="ventana-traza">Enlaces de Ventana</h2>
+        <button type="button" class="portal-button portal-button-primary" onclick="openTraza('link')">
+          <i class="bi bi-link-45deg" aria-hidden="true"></i> Enlazar
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modales -->
+  <!-- Modal: Catálogos -->
+  <div class="modal fade" id="catalogModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="catalogModalTitle">
+            <i class="bi bi-gear-wide-connected me-2 text-primary"></i>Cambiar datos
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="ep-form-label" for="catalogModel">Tipo de dato</label>
+              <select id="catalogModel" class="ep-form-select">
+                {% for m in catalog_models %}
+                  <option value="{{ m.key }}">{{ m.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6" id="catalogPickWrap">
+              <label class="ep-form-label" for="catalogPick">Dato que quieres cambiar</label>
+              <select id="catalogPick" class="ep-form-select"></select>
+            </div>
+
+            <div class="col-12">
+              <div id="catalogFields" class="row g-3"></div>
+            </div>
+
+            <div class="col-12" id="catalogPesoFijoWrap" style="display:none;">
+              <div class="ep-checkbox-card">
+                <input type="checkbox" id="catalogPesoFijo">
+                <label for="catalogPesoFijo">¿Es peso fijo?</label>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="alert alert-secondary mb-0" id="catalogInfo" style="display:none"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ep-btn ep-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="ep-btn ep-btn-primary" id="catalogSubmit">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Trazabilidad -->
+  <div class="modal fade" id="trazaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="trazaModalTitle">
+            <i class="bi bi-diagram-3 me-2 text-primary"></i>Enlazar datos
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="p-2 px-3 bg-light rounded border text-muted small mb-3" id="trazaHint">
+            Elige el productor, la variedad y el lote. Luego elige el SDP y el color.
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="ep-form-label" for="trazaProductor">Productor</label>
+              <select id="trazaProductor" class="ep-form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="ep-form-label" for="trazaVariedad">Variedad</label>
+              <select id="trazaVariedad" class="ep-form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="ep-form-label" for="trazaLote">Lote</label>
+              <select id="trazaLote" class="ep-form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="ep-form-label" for="trazaVariedadImprime">Variedad Imprime</label>
+              <select id="trazaVariedadImprime" class="ep-form-select"></select>
+            </div>
+
+            <div class="col-md-6" id="trazaAddWrap">
+              <label class="ep-form-label" for="trazaSdp">SDP</label>
+              <select id="trazaSdp" class="ep-form-select"></select>
+            </div>
+            <div class="col-md-6" id="trazaAddWrap2">
+              <label class="ep-form-label" for="trazaColor">Color</label>
+              <select id="trazaColor" class="ep-form-select"></select>
+            </div>
+
+            <div class="col-12 d-flex gap-2 align-items-center" id="trazaAddActions">
+              <button type="button" class="ep-btn ep-btn-primary" id="trazaAdd">
+                <i class="bi bi-link-45deg"></i> Agregar Enlace
+              </button>
+              <span class="text-success small fw-bold" id="trazaMsg"></span>
+            </div>
+
+            <div class="col-12">
+              <div class="table-responsive bg-white rounded-3 border">
+                <table class="ep-table">
+                  <thead>
+                    <tr>
+                      <th style="width:85%">Relación Vinculada</th>
+                      <th style="width:15%" class="text-end">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trazaTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ep-btn ep-btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificaciones -->
+  <div id="epToast" class="ep-toast ep-toast-success">
+    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+    <span id="epToastMsg">¡Acción completada con éxito!</span>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script defer src="{% static 'vistas/js/explorador_catalogo.js' %}?v=2"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const qs = (s) => document.querySelector(s);
+      const qsa = (s) => Array.from(document.querySelectorAll(s));
+      const csrfToken = (document.querySelector('input[name=csrfmiddlewaretoken]')||{}).value || '';
+
+      let toastTimeout = null;
+      function showToast(message, isSuccess = true) {
+        const toast = qs('#epToast');
+        const msg = qs('#epToastMsg');
+        if (!toast || !msg) return;
+        if (toastTimeout) clearTimeout(toastTimeout);
+        msg.textContent = message;
+        const icon = toast.querySelector('i');
+        if (icon) {
+          icon.className = isSuccess
+            ? 'bi bi-check-circle-fill text-success fs-5'
+            : 'bi bi-exclamation-triangle-fill text-danger fs-5';
+        }
+        toast.className = `ep-toast ${isSuccess ? 'ep-toast-success' : 'ep-toast-danger'} show`;
+        toastTimeout = setTimeout(() => { toast.classList.remove('show'); }, 3000);
+      }
+
+      // Tab switching
+      qsa('.ep-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          qsa('.ep-tab-btn').forEach(b => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          qsa('.ep-tab-content').forEach(c => c.classList.remove('active'));
+          const target = btn.getAttribute('data-tab');
+          if (target && qs('#' + target)) qs('#' + target).classList.add('active');
+          if (target === 'catalogsTab') loadVentanaExplorerTable();
+        });
+      });
+
+      async function fetchJSON(url, opts={}) {
+        const res = await fetch(url, opts);
+        const txt = await res.text();
+        let data = {};
+        try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { raw: txt }; }
+        if (!res.ok) throw new Error((data && (data.error || data.detail || data.message)) || txt || (`HTTP ${res.status}`));
+        return data;
+      }
+
+      // Catálogos
+      const openCatalog = crearModalCatalogo({
+        url: '/vistas/pti/catalog/', fetchJSON, csrfToken, showToast,
+        alGuardar: () => loadVentanaExplorerTable({ conservarPosicion: true }),
+      });
+
+      // Explorador
+      const explorador = crearExploradorCatalogo({
+        selector: qs('#ventanaCatalogExplorerModel'),
+        buscador: qs('#ventanaCatalogExplorerSearch'),
+        tabla: qs('#ventanaCatalogExplorerTableBody'),
+        fetchJSON, csrfToken, showToast, editarFila: openCatalog,
+      });
+      const loadVentanaExplorerTable = explorador.cargar;
+
+      qsa('#ventana-catalog-actions [data-action]').forEach(boton => {
+        boton.addEventListener('click', () => {
+          const accion = boton.dataset.action;
+          if (accion === 'link') return openTraza('link');
+          openCatalog(accion, qs('#ventanaCatalogExplorerModel')?.value);
+        });
+      });
+
+      // Trazabilidad
+      const trazaModal = new bootstrap.Modal(qs('#trazaModal'));
+      let trazaMode = 'link';
+
+      function trazaFilters() {
+        return {
+          productor_id: qs('#trazaProductor')?.value || '',
+          variedad_id: qs('#trazaVariedad')?.value || '',
+          lote_id: qs('#trazaLote')?.value || '',
+          variedad_imprime_id: qs('#trazaVariedadImprime')?.value || '',
+        };
+      }
+
+      async function loadTrazaOptions() {
+        const data = await fetchJSON('/vistas/pti/traza/options/');
+        qs('#trazaProductor').innerHTML = data.productores.map(o => `<option value="${o.id}">${o.text}</option>`).join('');
+        qs('#trazaVariedad').innerHTML = data.variedades.map(o => `<option value="${o.id}">${o.text}</option>`).join('');
+        qs('#trazaLote').innerHTML = data.lotes.map(o => `<option value="${o.id}">${o.text}</option>`).join('');
+        qs('#trazaVariedadImprime').innerHTML = data.variedades_imprime.map(o => `<option value="${o.id}">${o.text}</option>`).join('');
+        await suggestTraza();
+        await loadTrazaTable();
+      }
+
+      let solicitudTraza = 0;
+      let solicitudTablaTraza = 0;
+
+      async function suggestTraza() {
+        const solicitud = ++solicitudTraza;
+        const filtros = new URLSearchParams(trazaFilters()).toString();
+        const boton = qs('#trazaAdd');
+        boton.disabled = true;
+        try {
+          const data = await fetchJSON('/vistas/pti/traza/suggest/?' + filtros);
+          if (solicitud !== solicitudTraza || filtros !== new URLSearchParams(trazaFilters()).toString()) return;
+          for (const [selector, opciones] of [['#trazaSdp', data.sdps], ['#trazaColor', data.colores]]) {
+            const campo = qs(selector);
+            campo.replaceChildren(...opciones.map(o => new Option(o.text, o.id)));
+          }
+          boton.disabled = !data.sdps.length || !data.colores.length;
+        } catch (error) {
+          if (solicitud === solicitudTraza) showToast('No se pudieron cargar los datos de origen.', false);
+        }
+      }
+
+      async function loadTrazaTable() {
+        const solicitud = ++solicitudTablaTraza;
+        const filtros = new URLSearchParams(trazaFilters()).toString();
+        const data = await fetchJSON('/vistas/pti/traza/list/?' + filtros);
+        if (solicitud !== solicitudTablaTraza || filtros !== new URLSearchParams(trazaFilters()).toString()) return;
+        qs('#trazaTable').innerHTML = data.results.map(r => `
+          <tr>
+            <td><span class="fw-semibold text-dark">${r.left_text}</span> <i class="bi bi-arrow-right text-muted mx-1"></i> <span class="text-primary">${r.right_text}</span></td>
+            <td class="text-end">
+              <button type="button" class="ep-btn ep-btn-danger ep-btn-sm py-1 px-2" data-traza-id="${r.id}">
+                <i class="bi bi-x-circle"></i> Quitar
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      async function addTraza() {
+        qs('#trazaMsg').textContent = '';
+        const f = trazaFilters();
+        await fetchJSON('/vistas/pti/traza/add/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({
+            ...f,
+            sdp_id: qs('#trazaSdp').value,
+            color_id: qs('#trazaColor').value,
+          }),
+        });
+        await loadTrazaTable();
+        showToast('Enlace de trazabilidad guardado');
+        qs('#trazaMsg').textContent = 'Enlace guardado.';
+      }
+
+      async function delTraza(id) {
+        await fetchJSON('/vistas/pti/traza/delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({ id }),
+        });
+        await loadTrazaTable();
+        showToast('Enlace eliminado.');
+      }
+
+      window.openTraza = function(mode) {
+        trazaMode = mode || 'link';
+        qs('#trazaModalTitle').innerHTML = (trazaMode === 'unlink')
+          ? '<i class="bi bi-dash-circle me-2 text-danger"></i> Quitar enlaces'
+          : '<i class="bi bi-diagram-3 me-2 text-primary"></i> Enlazar datos';
+        qs('#trazaHint').textContent = (trazaMode === 'unlink')
+          ? 'Busca el enlace en la lista y pulsa Quitar.'
+          : 'Elige el productor, la variedad y el lote. Luego elige el SDP y el color.';
+
+        const showAdd = (trazaMode !== 'unlink');
+        qs('#trazaAddWrap').style.display = showAdd ? 'block' : 'none';
+        qs('#trazaAddWrap2').style.display = showAdd ? 'block' : 'none';
+        qs('#trazaAddActions').style.display = showAdd ? 'flex' : 'none';
+        loadTrazaOptions().then(() => trazaModal.show());
+      };
+
+      qsa('#trazaProductor, #trazaVariedad, #trazaLote, #trazaVariedadImprime').forEach(el => {
+        el?.addEventListener('change', async () => {
+          await suggestTraza();
+          await loadTrazaTable();
+        });
+      });
+      qs('#trazaAdd')?.addEventListener('click', addTraza);
+      qs('#trazaTable')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-traza-id]');
+        if (!btn) return;
+        delTraza(btn.getAttribute('data-traza-id'));
+      });
+
+      // Inicializar la lista visible del catálogo.
+      loadVentanaExplorerTable();
+    });
+  </script>
+</body>
+</html>

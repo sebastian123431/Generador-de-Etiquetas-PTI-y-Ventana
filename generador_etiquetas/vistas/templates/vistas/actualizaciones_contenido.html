@@ -1,0 +1,113 @@
+{% load tz %}
+<div id="estado-actualizaciones">
+  <section class="portal-admin-summary" aria-label="Estado por módulo">
+    {% for modulo in modulos %}
+      <article class="portal-admin-panel portal-module-state" data-modulo="{{ modulo.clave }}" data-nombre="{{ modulo.nombre }}"
+               data-revision="{{ modulo.revision }}" data-pendientes-en-uso="{{ modulo.pendientes_en_uso }}">
+        <h2>{{ modulo.nombre }}</h2>
+        <p>Revisión {{ modulo.revision }}</p>
+        <div><strong>{{ modulo.actualizados }}</strong> actualizado{{ modulo.actualizados|pluralize }} · <strong>{{ modulo.pendientes }}</strong> pendiente{{ modulo.pendientes|pluralize }}</div>
+        <div class="portal-admin-count"><strong>{{ modulo.etiquetas_hoy }}</strong> etiqueta{{ modulo.etiquetas_hoy|pluralize }} hoy</div>
+      </article>
+    {% endfor %}
+  </section>
+
+  <div class="portal-admin-grid">
+    <section class="portal-admin-panel" aria-labelledby="equipos-titulo">
+      <div class="portal-panel-header">
+        <div>
+          <h2 id="equipos-titulo">Equipos registrados</h2>
+          <p class="text-muted small mt-1 mb-0">{{ equipos|length }} en total · {{ en_uso }} en uso</p>
+        </div>
+      </div>
+      <div class="portal-table-wrap table-responsive" role="region" aria-label="Lista de equipos" tabindex="0">
+        <table class="portal-table portal-admin-devices">
+          <thead>
+            <tr>
+              <th scope="col">Nombre del equipo</th>
+              <th scope="col">Programa</th>
+              <th scope="col">Ingreso y conexión</th>
+              {% for modulo in modulos %}<th scope="col">{{ modulo.nombre }}</th>{% endfor %}
+              <th scope="col">Total de etiquetas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% timezone "America/Santiago" %}
+            {% for equipo in equipos %}
+              <tr>
+                <th scope="row">
+                  {{ equipo.equipo }}
+                  {% if equipo.primer_registro %}
+                    <div class="small fw-normal mt-1">Primer registro</div>
+                    <time class="small fw-normal text-nowrap" datetime="{{ equipo.primer_registro|date:'c' }}">{{ equipo.primer_registro|date:"d/m/Y H:i" }}</time>
+                  {% endif %}
+                </th>
+                <td>
+                  {% if equipo.en_uso %}
+                    <span class="badge text-bg-primary">En uso</span>
+                    {% if equipo.inactivo_desde %}
+                      <div class="small text-muted mt-1">Sin generar por {{ equipo.inactivo_desde|timesince:ahora }}</div>
+                    {% endif %}
+                  {% else %}
+                    <span class="badge text-bg-secondary">Sin conexión</span>
+                    <div class="small text-muted mt-1">Hace {{ equipo.inactivo_desde|timesince:ahora }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <dl class="portal-admin-dates">
+                    <dt>Último ingreso</dt>
+                    <dd>{% if equipo.ultimo_ingreso %}<time datetime="{{ equipo.ultimo_ingreso|date:'c' }}">{{ equipo.ultimo_ingreso|date:"d/m/Y H:i" }}</time>{% else %}Sin registro{% endif %}</dd>
+                    <dt>Última conexión</dt>
+                    <dd><time datetime="{{ equipo.ultimo_contacto|date:'c' }}">{{ equipo.ultimo_contacto|date:"d/m/Y H:i:s" }}</time></dd>
+                    {% if equipo.ultima_etiqueta %}
+                      <dt>Última etiqueta</dt>
+                      <dd><time datetime="{{ equipo.ultima_etiqueta|date:'c' }}">{{ equipo.ultima_etiqueta|date:"d/m/Y H:i" }}</time></dd>
+                    {% endif %}
+                  </dl>
+                </td>
+                {% for estado in equipo.estado_modulos %}
+                  <td>
+                    {% if estado.actualizado %}<span class="badge text-bg-success">Actualizado</span>{% else %}<span class="badge text-bg-warning">Pendiente</span>{% endif %}
+                    <div class="small text-muted">{{ estado.revision|default_if_none:"Sin confirmar" }}</div>
+                    {% if equipo.conteo_desde %}
+                      <div class="portal-admin-count"><strong>{{ estado.etiquetas_hoy }}</strong> hoy</div>
+                      <div class="small text-muted">{{ estado.etiquetas_total }} en total</div>
+                    {% endif %}
+                  </td>
+                {% endfor %}
+                <td>
+                  {% if equipo.conteo_desde %}
+                    <strong>{{ equipo.etiquetas_hoy }}</strong> hoy
+                    <div class="small text-muted">{{ equipo.etiquetas_total }} en total</div>
+                    <div class="small text-muted">Desde {{ equipo.conteo_desde|date:"d/m/Y" }}</div>
+                  {% else %}
+                    <span class="small text-muted">Sin conteo</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="text-muted py-4">Los equipos aparecerán al conectarse al servidor con el generador.</td></tr>
+            {% endfor %}
+            {% endtimezone %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="portal-admin-panel" aria-labelledby="mensajes-titulo">
+      <h2 id="mensajes-titulo">Actividad de equipos</h2>
+      {% timezone "America/Santiago" %}
+      <ul class="portal-admin-activity">
+        {% for mensaje in mensajes %}
+          <li>
+            <div class="fw-semibold">{{ mensaje.equipo }} actualizó {{ mensaje.modulo }}</div>
+            <div class="text-muted small">{{ mensaje.fecha|date:"d/m/Y H:i" }} · revisión {{ mensaje.revision }}</div>
+          </li>
+        {% empty %}
+          <li class="text-muted small">Todavía no hay actualizaciones confirmadas por equipos.</li>
+        {% endfor %}
+      </ul>
+      {% endtimezone %}
+    </aside>
+  </div>
+</div>

@@ -1,0 +1,64 @@
+Generador de Etiquetas | Instalación local en otro PC con Windows
+
+1. Copia el portal al PC nuevo
+
+   Copia la carpeta generador_etiquetas que contiene manage.py y requirements.txt.
+   Omite las carpetas entorno y .venv al copiar. El entorno se crea en el PC nuevo.
+   Para conservar tus usuarios, catálogos y conexiones, detén el portal de origen
+   antes de copiar su archivo db.sqlite3. Incluye también media y motor_pti.
+   Si ambas copias siguen en uso, cada PC guardará sus cambios en su propia base.
+
+2. Comprueba que tienes Python 3.11 de 64 bits
+
+   En el PC nuevo, abre la carpeta que contiene manage.py en el Explorador.
+   Escribe powershell en la barra de dirección y pulsa Enter. Comprueba la versión con este comando.
+
+   py -3.11 --version
+
+   Si ves Python 3.11.x, sigue al paso 3. Si falta Python 3.11, ejecuta este comando.
+
+   winget install --id Python.Python.3.11 --exact --architecture x64
+
+   Cierra PowerShell, vuelve a abrirlo en la misma carpeta y repite la comprobación.
+   Necesitarás internet para descargar Python y los paquetes de la primera instalación.
+
+3. Crea el entorno e instala los paquetes (solo la primera vez)
+
+   Ejecuta una línea a la vez y continúa cuando haya terminado la anterior.
+
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r .\requirements.txt
+   .\.venv\Scripts\python.exe -m pip check
+
+   El último comando debe mostrar «No broken requirements found.»
+   Al usar el python.exe de .venv, el entorno ya está seleccionado para cada comando.
+
+4. Prepara los datos y comprueba el motor de etiquetas
+
+   Si solo tienes el código, compila el motor desde esta misma carpeta con el SDK
+   de .NET y las referencias de .NET Framework 4.7.2.
+
+   dotnet build .\motor_pti\MotorPti.csproj -c Release -o .\motor_pti\bin
+
+   .\.venv\Scripts\python.exe manage.py migrate
+   .\.venv\Scripts\python.exe manage.py check
+   .\motor_pti\bin\MotorPti.exe --ping
+
+   El motor debe responder «pong». Si PowerShell indica que no encuentra el archivo,
+   comprueba que copiaste motor_pti con su carpeta bin. Si Windows solicita .NET,
+   el motor necesita .NET Framework 4.7.2 o posterior. Usa las fuentes Arial e
+   Impact en el PC para que las etiquetas conserven su aspecto.
+
+   Si copiaste db.sqlite3, entra con tu usuario habitual. Si empiezas con una
+   base nueva, ejecuta este comando para crear tu primer usuario y sigue las preguntas en pantalla.
+
+   .\.venv\Scripts\python.exe manage.py createsuperuser
+
+5. Abre el portal
+
+   .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8001
+
+   Deja PowerShell abierto y entra en http://127.0.0.1:8001/ desde el navegador
+   de ese PC. Para detener el portal, pulsa Ctrl+C en PowerShell.
+   La próxima vez, abre PowerShell en la misma carpeta y repite solo el comando
+   de este paso.

@@ -1,0 +1,88 @@
+<section class="portal-panel" id="listSection" aria-labelledby="catalogo-titulo">
+  <div class="portal-panel-header">
+    <h2 id="catalogo-titulo">Datos</h2>
+    <div class="portal-actions" id="{{ acciones_id }}">
+      <button type="button" class="portal-button portal-button-primary" id="btnQuickAdd">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar
+      </button>
+      <button type="button" class="portal-button" data-action="edit">
+        <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+      </button>
+      {% if pagina == 'ventana_citrico' %}
+        <button type="button" class="portal-button" data-action="origen">
+          <i class="bi bi-geo-alt" aria-hidden="true"></i> Datos de origen
+        </button>
+      {% else %}
+        <button type="button" class="portal-button" data-action="link">
+          <i class="bi bi-diagram-3" aria-hidden="true"></i> Enlazar
+        </button>
+      {% endif %}
+      {% if ordenable %}
+        <button type="button" class="portal-button" data-action="order">
+          <i class="bi bi-arrow-down-up" aria-hidden="true"></i> <span>Configurar orden</span>
+        </button>
+      {% endif %}
+      {% if pagina == 'pti' %}
+        <button type="button" class="portal-button" data-action="toggle">
+          <i class="bi bi-toggle-on" aria-hidden="true"></i> <span>Activar o desactivar</span>
+        </button>
+      {% endif %}
+      {% if pagina == 'ventana_uva' or pagina == 'ventana_citrico' %}
+        <button type="button" class="portal-button" id="btnActionVentanaPreview" data-bs-toggle="modal" data-bs-target="#ventanaPreviewModal">
+          <i class="bi bi-eye-fill" aria-hidden="true"></i> <span>Vista previa</span>
+        </button>
+      {% endif %}
+      <button type="button" class="portal-button portal-button-danger" data-action="delete">
+        <i class="bi bi-trash3" aria-hidden="true"></i> Eliminar
+      </button>
+    </div>
+  </div>
+
+  <div class="portal-filters">
+    <div>
+      <label class="form-label" for="explorerModel">Tipo de dato</label>
+      <select id="explorerModel" class="form-select">
+        {% for m in catalog_models %}
+          <option value="{{ m.key }}"{% if m.key == catalogo_inicial %} selected{% endif %}>{{ m.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="explorerSearch">Buscar</label>
+      <div class="portal-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" id="explorerSearch" class="form-control" placeholder="Nombre o código">
+      </div>
+    </div>
+  </div>
+
+  {% if ordenable %}
+    <!-- Alerta visual de reordenamiento -->
+    <div id="reorderAlert" class="alert portal-order-hint align-items-center justify-content-between gap-3" style="display:none;">
+      <span><i class="bi bi-grip-vertical" aria-hidden="true"></i> Arrastra las filas para cambiar el orden. Se guarda al soltar.</span>
+      <button type="button" class="btn-close" id="btnCloseReorderAlert" aria-label="Cerrar ayuda de orden"></button>
+    </div>
+  {% endif %}
+
+  <!-- Tabla de Datos -->
+  <div class="portal-table-wrap table-responsive" id="explorerTableWrap" role="region" aria-label="Lista de datos" tabindex="0"{% if ordenable %} style="display:none;"{% endif %}>
+    <table class="portal-table portal-catalog-table{% if ordenable %} portal-catalog-table-orderable{% endif %}">
+      <thead>
+        <tr>
+          {% if ordenable %}
+            <th scope="col" class="portal-table-order" title="Orden">
+              <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+              <span class="visually-hidden">Orden</span>
+            </th>
+          {% endif %}
+          <th scope="col" class="portal-table-id" title="Número del dato">N.º</th>
+          <th scope="col">Nombre o código</th>
+          <th scope="col" class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="explorerTableBody">
+        <tr><td colspan="{% if ordenable %}4{% else %}3{% endif %}" class="text-center py-4 text-muted">Cargando datos…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

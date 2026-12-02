@@ -1,0 +1,424 @@
+{% load static %}
+<!-- ====================================================================
+     MANUAL DE USO INTERACTIVO DEL PORTAL WEB
+     Enfoque 100% práctico: para qué sirve cada botón, qué efecto produce
+     y pasos para trabajar en lenguaje claro y cotidiano
+     ==================================================================== -->
+<div id="portalManualOverlay" class="portal-manual-overlay" role="dialog" aria-modal="true" aria-labelledby="portalManualTitle" aria-hidden="true" data-current-page="{{ pagina }}">
+  <div class="portal-manual-dialog">
+
+    <!-- CABECERA DEL MANUAL -->
+    <header class="portal-manual-header">
+      <div class="portal-manual-header-info">
+        <div class="portal-manual-badge-title">
+          <i class="bi bi-question-circle-fill" aria-hidden="true"></i>
+          <h2 id="portalManualTitle">Manual del portal</h2>
+        </div>
+        <p class="portal-manual-subtitle">Busca tu duda, como «no me sale el GTIN» o «borrar una conexión».</p>
+      </div>
+
+      <div class="portal-manual-header-controls">
+        <div class="portal-manual-search-wrap">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" id="manualSearchInput" class="portal-manual-search-input" placeholder="Buscar en el manual" aria-label="Buscar en el manual">
+          <button type="button" id="manualSearchClear" class="portal-manual-search-clear" title="Limpiar búsqueda" aria-label="Limpiar búsqueda" style="display:none;">&times;</button>
+        </div>
+        <button type="button" class="portal-manual-close-btn" id="portalManualCloseBtn" aria-label="Cerrar manual de uso">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL DEL MANUAL -->
+    <div class="portal-manual-body">
+
+      <!-- NAVEGACIÓN LATERAL / PESTAÑAS (WAI-ARIA TABLIST) -->
+      <nav class="portal-manual-nav" aria-label="Secciones del manual" id="manualNav" role="tablist" aria-orientation="vertical">
+        <button type="button" class="manual-nav-btn active" id="manual-tab-relaciones" role="tab" aria-controls="sec-relaciones" aria-selected="true" data-target="relaciones">
+          <span class="manual-nav-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+          <span class="manual-nav-label">Conexiones y datos</span>
+        </button>
+        <button type="button" class="manual-nav-btn manual-nav-simulation" id="manual-tab-simulador" role="tab" aria-controls="sec-simulador" aria-selected="false" data-target="simulador">
+          <span class="manual-nav-icon"><i class="bi bi-controller text-primary"></i></span>
+          <span class="manual-nav-label">Simulador</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-pti" role="tab" aria-controls="sec-pti" aria-selected="false" data-target="pti">
+          <span class="manual-nav-icon"><i class="bi bi-upc-scan text-primary"></i></span>
+          <span class="manual-nav-label">PTI</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-preparar-pti" role="tab" aria-controls="sec-preparar-pti" aria-selected="false" data-target="preparar-pti">
+          <span class="manual-nav-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+          <span class="manual-nav-label">Preparar PTI</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-campos-pti" role="tab" aria-controls="sec-campos-pti" aria-selected="false" data-target="campos-pti">
+          <span class="manual-nav-icon"><i class="bi bi-upc" aria-hidden="true"></i></span>
+          <span class="manual-nav-label">Campos de la etiqueta PTI</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-ventana_uva" role="tab" aria-controls="sec-ventana_uva" aria-selected="false" data-target="ventana_uva">
+          <span class="manual-nav-icon"><i class="bi bi-tag-fill text-success"></i></span>
+          <span class="manual-nav-label">Ventana Uva</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-ventana_citrico" role="tab" aria-controls="sec-ventana_citrico" aria-selected="false" data-target="ventana_citrico">
+          <span class="manual-nav-icon"><i class="bi bi-box-seam-fill text-warning"></i></span>
+          <span class="manual-nav-label">Ventana Cítrico</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-actualizaciones" role="tab" aria-controls="sec-actualizaciones" aria-selected="false" data-target="actualizaciones">
+          <span class="manual-nav-icon"><i class="bi bi-arrow-repeat text-info"></i></span>
+          <span class="manual-nav-label">Actualizaciones</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-mensajes" role="tab" aria-controls="sec-mensajes" aria-selected="false" data-target="mensajes">
+          <span class="manual-nav-icon"><i class="bi bi-envelope-fill text-primary"></i></span>
+          <span class="manual-nav-label">Mensajes</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-temporadas" role="tab" aria-controls="sec-temporadas" aria-selected="false" data-target="temporadas">
+          <span class="manual-nav-icon"><i class="bi bi-calendar3 text-secondary"></i></span>
+          <span class="manual-nav-label">Temporadas</span>
+        </button>
+        <button type="button" class="manual-nav-btn" id="manual-tab-vista-previa" role="tab" aria-controls="sec-vista-previa" aria-selected="false" data-target="vista-previa">
+          <span class="manual-nav-icon"><i class="bi bi-eye" aria-hidden="true"></i></span>
+          <span class="manual-nav-label">Vista previa</span>
+        </button>
+      </nav>
+
+      <!-- CONTENEDOR DE PANELES DE CONTENIDO -->
+      <div class="portal-manual-content" id="manualContentPane" tabindex="0" role="region" aria-label="Contenido del manual interactivo">
+
+        <!-- MENSAJE DE BÚSQUEDA SIN RESULTADOS -->
+        <div id="manualSearchEmpty" class="manual-search-empty" style="display:none;" role="status">
+          <i class="bi bi-search me-2"></i>
+          <span>No hay resultados para «<strong id="searchEmptyTerm"></strong>».</span>
+          <p>Prueba con el nombre de un campo o una acción, como «SdP», «trazabilidad» o «quitar enlace».</p>
+        </div>
+
+        {% include 'vistas/manual_secciones.html' %}
+
+      </div>
+    </div>
+
+    <!-- PIE DEL MANUAL -->
+    <footer class="portal-manual-footer">
+      <button type="button" class="portal-manual-btn-done" id="portalManualDoneBtn">
+        Cerrar
+      </button>
+    </footer>
+
+  </div>
+</div>
+
+<!-- ====================================================================
+     LÓGICA JAVASCRIPT DEL MANUAL INTERACTIVO
+     Universal, sin dependencias externas, no altera flujos de trabajo
+     ==================================================================== -->
+<script>
+  (() => {
+    const overlay = document.getElementById('portalManualOverlay');
+    const trigger = document.getElementById('portalHelpTrigger');
+    const closeBtn = document.getElementById('portalManualCloseBtn');
+    const doneBtn = document.getElementById('portalManualDoneBtn');
+    const navButtons = document.querySelectorAll('.manual-nav-btn');
+    const sections = document.querySelectorAll('.manual-section');
+    const searchInput = document.getElementById('manualSearchInput');
+    const searchClear = document.getElementById('manualSearchClear');
+    const contentPane = document.getElementById('manualContentPane');
+    const emptyState = document.getElementById('manualSearchEmpty');
+    const emptyTerm = document.getElementById('searchEmptyTerm');
+    const simulator = document.getElementById('manualSimulador');
+    const casesOpenedBySearch = new Set();
+    let lastActiveElement = null;
+
+    if (!overlay || !trigger) return;
+
+    const palabrasComunes = new Set('a al como con cual cuando de debo del el en es esta estan hago hay la las le lo los me mi necesito no para pasa por puedo que quiero se si tengo un una y'.split(' '));
+    const equivalencias = new Map([
+      ['enlace', 'enlaces', 'enlazar', 'enlazado', 'enlazada', 'vincular', 'vinculo', 'vinculos', 'link',
+        'conexion', 'conexiones', 'coneccion', 'conecciones', 'relacion', 'relaciones', 'asociar'],
+      ['quitar', 'quito', 'quite', 'borrar', 'borro', 'borre', 'eliminar', 'elimino', 'elimine', 'desenlazar'],
+      ['editar', 'edito', 'modificar', 'modifico', 'cambiar', 'cambio', 'corregir', 'corrijo', 'reemplazar'],
+      ['agregar', 'agrego', 'agregue', 'crear', 'creo', 'registre', 'registrar', 'anadir', 'nuevo', 'nueva'],
+      ['falta', 'faltan', 'aparece', 'aparecen', 'sale', 'salen', 'muestra', 'encuentro', 'desaparecio'],
+      ['actualizar', 'actualizo', 'sincronizar', 'sincronizo'],
+    ].flatMap(([palabra, ...variantes]) => variantes.map(variante => [variante, palabra])));
+
+    function indexarTexto(texto) {
+      const limpio = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const palabras = limpio.split(' ').filter(palabra => palabra && !palabrasComunes.has(palabra));
+      return { texto: limpio, palabras: new Set(palabras.map(palabra => equivalencias.get(palabra) ?? palabra)) };
+    }
+
+    const indiceManual = Array.from(sections, seccion => {
+      const etiqueta = document.getElementById(seccion.getAttribute('aria-labelledby'))?.textContent || '';
+      const textoGeneral = Array.from(seccion.children)
+        .filter(bloque => !bloque.querySelector('[data-manual-case]'))
+        .map(bloque => bloque.textContent).join(' ');
+      return {
+        seccion,
+        general: indexarTexto(etiqueta + ' ' + textoGeneral),
+        casos: Array.from(seccion.querySelectorAll('[data-manual-case]'), elemento => ({
+          elemento,
+          tema: indexarTexto(elemento.querySelector('summary').textContent + ' ' + (elemento.dataset.manualKeywords || '')),
+          contenido: indexarTexto(elemento.textContent),
+        })),
+        grupos: seccion.querySelectorAll('[data-manual-case-group]'),
+        introduccion: seccion.querySelector('[data-manual-case-intro]'),
+      };
+    });
+
+    // Detectar sección adecuada según URL o atributo de página
+    function getContextSection() {
+      const overlayPage = (overlay.dataset.currentPage || '').toLowerCase();
+      const path = window.location.pathname.toLowerCase();
+      const bodyPage = (document.body.dataset.page || '').toLowerCase();
+
+      if (path.includes('/temporadas/')) return 'temporadas';
+      if (path.includes('/mensajes/')) return 'mensajes';
+      if (path.includes('/actualizaciones/') || path.includes('/administracion/pti/')) return 'actualizaciones';
+      if (path.includes('/ventana-uva/') || bodyPage === 'ventana_uva' || overlayPage === 'ventana_uva') return 'ventana_uva';
+      if (path.includes('/ventana-citrico/') || bodyPage === 'ventana_citrico' || overlayPage === 'ventana_citrico') return 'ventana_citrico';
+      if (path.includes('/pti/') || bodyPage === 'pti' || overlayPage === 'pti') return 'pti';
+      if (path.includes('/ventana/') || bodyPage === 'ventana' || overlayPage === 'ventana') return 'ventana_uva';
+
+      // En el menú o inicio, mostrar primero las relaciones críticas
+      return 'relaciones';
+    }
+
+    // Activar una sección específica
+    function activateSection(targetId) {
+      navButtons.forEach(btn => {
+        const isActive = btn.dataset.target === targetId;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+
+      sections.forEach(sec => {
+        const isCurrent = sec.dataset.section === targetId;
+        sec.classList.toggle('active', isCurrent);
+        sec.style.display = isCurrent ? '' : 'none';
+      });
+
+      if (contentPane) contentPane.scrollTop = 0;
+      if (targetId === 'simulador') simulator?.dispatchEvent(new Event('manual:mostrar'));
+    }
+
+    // Abrir modal
+    function openManual() {
+      lastActiveElement = document.activeElement;
+      const initialSection = getContextSection();
+      activateSection(initialSection);
+
+      overlay.classList.add('active');
+      overlay.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('portal-modal-open');
+
+      // Foco accesible al diálogo o buscador
+      setTimeout(() => {
+        if (searchInput) searchInput.focus();
+        else if (closeBtn) closeBtn.focus();
+      }, 60);
+    }
+
+    // Cerrar modal
+    function closeManual() {
+      overlay.classList.remove('active');
+      overlay.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('portal-modal-open');
+
+      // Limpiar búsqueda
+      if (searchInput && searchInput.value) {
+        searchInput.value = '';
+        filterManual('');
+      }
+
+      // Devolver foco al elemento disparador
+      if (lastActiveElement && typeof lastActiveElement.focus === 'function') {
+        lastActiveElement.focus();
+      } else if (trigger) {
+        trigger.focus();
+      }
+    }
+
+    function coincide(indice, consulta) {
+      return indice.texto.includes(consulta.texto) || (
+        consulta.palabras.size > 0 && [...consulta.palabras].every(palabra => indice.palabras.has(palabra))
+      );
+    }
+
+    function filterManual(term) {
+      const consulta = indexarTexto(term);
+      if (searchClear) searchClear.style.display = term ? 'block' : 'none';
+      casesOpenedBySearch.forEach(detail => { detail.open = false; });
+      casesOpenedBySearch.clear();
+
+      if (!consulta.texto) {
+        if (emptyState) emptyState.style.display = 'none';
+        for (const { casos, grupos, introduccion } of indiceManual) {
+          casos.forEach(({ elemento }) => { elemento.hidden = false; });
+          grupos.forEach(grupo => { grupo.hidden = false; });
+          if (introduccion) introduccion.style.display = '';
+        }
+
+        // Reactivar la pestaña que estaba seleccionada
+        const currentActiveBtn = document.querySelector('.manual-nav-btn.active');
+        const targetId = currentActiveBtn ? currentActiveBtn.dataset.target : getContextSection();
+        activateSection(targetId);
+        return;
+      }
+
+      let totalMatches = 0;
+
+      for (const { seccion, general, casos, grupos, introduccion } of indiceManual) {
+        const porTema = casos.filter(({ tema }) => coincide(tema, consulta));
+        const resultados = new Set(porTema.length ? porTema : casos.filter(({ contenido }) => coincide(contenido, consulta)));
+        const matches = resultados.size > 0 || coincide(general, consulta);
+        seccion.style.display = matches ? '' : 'none';
+        seccion.classList.toggle('active', matches);
+        if (introduccion) introduccion.style.display = resultados.size ? 'none' : '';
+        for (const caso of casos) {
+          const encontrado = resultados.has(caso);
+          caso.elemento.hidden = resultados.size > 0 && !encontrado;
+          if (encontrado && !caso.elemento.open) {
+            caso.elemento.open = true;
+            casesOpenedBySearch.add(caso.elemento);
+          }
+        }
+        grupos.forEach(grupo => {
+          grupo.hidden = resultados.size > 0 && !grupo.querySelector('[data-manual-case]:not([hidden])');
+        });
+        if (!matches) continue;
+        totalMatches++;
+        if (seccion.dataset.section === 'simulador') simulator?.dispatchEvent(new Event('manual:mostrar'));
+      }
+      if (contentPane) contentPane.scrollTop = 0;
+
+      // Manejo de estado vacío
+      if (emptyState && emptyTerm) {
+        if (totalMatches === 0) {
+          emptyTerm.textContent = term.trim();
+          emptyState.style.display = 'block';
+        } else {
+          emptyState.style.display = 'none';
+        }
+      }
+    }
+
+    // Asignar eventos de pestañas
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.target;
+        if (searchInput && searchInput.value) {
+          searchInput.value = '';
+          if (searchClear) searchClear.style.display = 'none';
+        }
+        filterManual('');
+        activateSection(target);
+      });
+    });
+
+    overlay.querySelectorAll('[data-manual-section]').forEach(acceso => {
+      acceso.addEventListener('click', () => {
+        const pestana = document.getElementById(`manual-tab-${acceso.dataset.manualSection}`);
+        pestana?.focus();
+        pestana?.click();
+      });
+    });
+
+    // Navegación con teclado en pestañas (WAI-ARIA: Flechas arriba/abajo y Home/End)
+    const navList = document.getElementById('manualNav');
+    if (navList) {
+      navList.addEventListener('keydown', (e) => {
+        const buttons = Array.from(navButtons);
+        const currentIndex = buttons.indexOf(document.activeElement);
+        if (currentIndex === -1) return;
+
+        let nextIndex = null;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          nextIndex = (currentIndex + 1) % buttons.length;
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          nextIndex = buttons.length - 1;
+        }
+
+        if (nextIndex !== null) {
+          buttons[nextIndex].focus();
+          buttons[nextIndex].click();
+        }
+      });
+    }
+
+    // Eventos de apertura / cierre
+    trigger.addEventListener('click', openManual);
+    if (closeBtn) closeBtn.addEventListener('click', closeManual);
+    if (doneBtn) doneBtn.addEventListener('click', closeManual);
+
+    // Cierre al pulsar fuera de la ventana modal
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeManual();
+    });
+
+    // Teclado: Escape cierra
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && overlay.classList.contains('active')) {
+        e.preventDefault();
+        closeManual();
+      }
+    });
+
+    // Trampa de foco (Tab / Shift+Tab accesible dentro del modal)
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !overlay.classList.contains('active')) return;
+      const focusables = overlay.querySelectorAll(
+        'button:not([disabled]), [href], summary, input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      const visible = Array.from(focusables).filter(el => {
+        return el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement;
+      });
+      if (visible.length === 0) return;
+      const first = visible[0];
+      const last = visible[visible.length - 1];
+
+      if (!overlay.contains(document.activeElement)) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          last.focus();
+        } else {
+          first.focus();
+        }
+        return;
+      }
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
+    // Búsqueda en vivo
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        filterManual(e.target.value);
+      });
+    }
+
+    if (searchClear) {
+      searchClear.addEventListener('click', () => {
+        if (searchInput) {
+          searchInput.value = '';
+          searchInput.focus();
+        }
+        filterManual('');
+      });
+    }
+
+  })();
+</script>
+
+<script src="{% static 'vistas/js/manual_simulador.js' %}?v=3" defer></script>

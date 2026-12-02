@@ -1,0 +1,198 @@
+<article class="manual-section active" id="sec-relaciones" role="tabpanel" aria-labelledby="manual-tab-relaciones" data-section="relaciones">
+  <div class="manual-section-head manual-feature" data-manual-case-intro>
+    <div>
+      <h3>Qué datos van juntos</h3>
+      <p>Lo que guardas en <strong>Enlazar</strong> define qué opciones aparecen juntas en <strong>Vista previa</strong> y en el <strong>Generador de Etiquetas</strong> de escritorio. Por ejemplo, al elegir un productor, ves las variedades y los lotes que le corresponden.</p>
+    </div>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="simulador">
+      <i class="bi bi-play-circle" aria-hidden="true"></i> Probar con un ejemplo
+    </button>
+  </div>
+
+  <section data-manual-case-group>
+    <h4 class="manual-subhead">Para qué sirve cada conexión</h4>
+    <div class="manual-case-grid">
+      <details class="manual-action-card manual-case-detail" id="manual-conexion-trazabilidad" data-manual-case data-manual-keywords="para que sirve origen de la fruta trazabilidad filtrar listas voice pick code">
+        <summary>¿Para qué sirve la trazabilidad?</summary>
+        <p>La trazabilidad te permite saber de dónde viene la fruta de un lote y qué datos imprimir en su etiqueta. En <strong>Datos de origen (trazabilidad)</strong>, cada fila junta el <strong>Productor</strong>, la <strong>Variedad</strong> que dice la tarja, el <strong>Lote</strong>, el nombre que sale en <strong>Variedad Imprime</strong>, el sitio de producción (<strong>SdP</strong>) y el <strong>Color</strong> de la fruta.</p>
+        <ol class="manual-chain-flow manual-flow-list mt-2 mb-2" aria-label="Orden de selección del origen en PTI">
+          <li class="chain-node">Productor</li>
+          <li class="chain-node">Variedad</li>
+          <li class="chain-node">Lote</li>
+          <li class="chain-node">Variedad Imprime</li>
+          <li class="chain-node">SdP</li>
+          <li class="chain-node">Color</li>
+        </ol>
+        <p>En PTI, al elegir el productor ves sus variedades. Al elegir la variedad, ves los lotes que tiene guardados. El lote ayuda a encontrar el nombre que se imprime y el SdP. Al elegir el SdP, aparecen los colores que le corresponden. Por ejemplo, para <strong>SANTA BERNARDITA → SWEET FAVORS → 6667</strong>, está guardado el SdP <strong>60242</strong>.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-conexion-variedad" data-manual-case data-manual-keywords="nombre de etiqueta nombre comercial filtrar variedad imprime voice pick code">
+        <summary>¿Para qué sirve Variedad con Variedad Imprime?</summary>
+        <p>Une el nombre de la fruta en la tarja con el nombre que debe salir impreso. Por ejemplo, enlaza <strong>SWEET FAVORS</strong> con <strong>31 IFG Sixteen - Sweet Favors™</strong>. El <strong>31</strong> es su código interno y forma parte del código de lote de la PTI.</p>
+        <p>El Generador de Etiquetas muestra los nombres que corresponden a la variedad de la tarja, al origen guardado y al tipo de peso que elegiste. Si falta un nombre en la lista, revisa <strong>Datos de origen</strong> y su enlace con el <strong>GTIN</strong>.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-conexion-gtin" data-manual-case data-manual-keywords="codigo de barras superior filtrar gtin voice pick code peso fijo peso variable">
+        <summary>¿Para qué sirve Variedad Imprime con GTIN?</summary>
+        <p>Indica qué GTIN se puede usar para ese nombre impreso. Así, al elegir <strong>Variedad Imprime</strong> en PTI, el Generador de Etiquetas filtra la lista de <strong>GTIN</strong> por el nombre y por <strong>Es Peso Fijo</strong>.</p>
+        <p>El mismo número puede aparecer en dos fichas. Si ves <strong>17808771840220</strong> como <strong>Peso fijo</strong> y como <strong>Peso variable</strong>, revisa qué peso indica la pauta y enlaza esa ficha.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-conexion-bolsa" data-manual-case data-manual-keywords="codigo barra inferior bolsa distinto codigo mal embalaje granel">
+        <summary>¿Para qué sirve una excepción de código de bolsa?</summary>
+        <p>Indica qué número usar en la barra inferior para un <strong>GTIN</strong> y un <strong>Tipo de embalaje</strong>. Puedes elegir una <strong>Variedad Imprime</strong> específica o <strong>Todas las variedades</strong>.</p>
+        <p>Con <strong>17808771840562 · Peso variable</strong> y Sweet Favors™, <strong>BZUNF</strong> usa <strong>0019260000781</strong> y <strong>BP</strong> usa el habitual <strong>7808771840565</strong>. En <strong>GRANEL</strong>, la etiqueta se genera sin la barra inferior.</p>
+        <p>En <strong>Enlazar → Excepciones de código de bolsa</strong>, busca el GTIN. Usa <strong>Agregar excepción</strong> si falta la fila o <strong>Editar</strong> si ya existe. Confirma el embalaje y la variedad, escribe el código con sus ceros y pulsa <strong>Guardar excepción</strong>.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="ventanas origen uva citricos se comparte enlace filtros listas">
+        <summary>¿Qué conexiones usan Ventana Uva y Ventana Cítrico?</summary>
+        <p><strong>Ventana Uva</strong> comparte los enlaces de trazabilidad con PTI. En su vista previa, el origen ayuda a encontrar la <strong>Variedad de campo</strong>, el <strong>Lote</strong>, la <strong>Variedad Imprime</strong> y el <strong>SDP</strong>. Si quitas una fila desde cualquiera de las dos pantallas, revisa las dos vistas previas.</p>
+        <p>En <strong>Ventana Cítrico → Datos de origen</strong> puedes editar las fichas de productor, variedad y packing de cítricos. Por ejemplo, abre <strong>Packing (Cítrico)</strong> para completar su <strong>CSP</strong>. El lote se escribe en su vista previa.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-comparar-etiquetas" data-manual-case data-manual-keywords="diferencia diferencias entre pti ventana uva citrico citricos cual elijo que cambia comparar etiqueta formato">
+        <summary>Qué cambia entre PTI, Ventana Uva y Ventana Cítrico</summary>
+        <dl class="mt-2 mb-0">
+          <dt>PTI</dt><dd>Elige el GTIN de la presentación y revisa la barra superior, el origen, la fecha, el lote y la línea. Para una presentación con bolsa, verifica también el código bajo la barra inferior.</dd>
+          <dt>Ventana Uva</dt><dd>Revisa el recibidor y las cajas. Elige el lote de la lista que se llena con <strong>Enlazar</strong>. La etiqueta muestra <strong>Variedad Imprime</strong> y junta el lote con la línea. Lote <strong>0406</strong> y línea <strong>01</strong> aparecen como <strong>040601</strong>.</dd>
+          <dt>Ventana Cítrico</dt><dd>Elige la variedad del catálogo de cítricos y verifica su número interno grande en la etiqueta. Escribe el lote como aparece en la tarja. Con lote <strong>0406</strong> y línea <strong>01</strong>, el renglón <strong>LOTE</strong> muestra <strong>0406</strong>.</dd>
+        </dl>
+        <p>Si la pauta pide más de una etiqueta, abre cada pantalla y revisa la imagen que corresponde antes de descargarla.</p>
+      </details>
+    </div>
+  </section>
+
+  <section data-manual-case-group>
+    <h4 class="manual-subhead">Agregar, editar o cambiar</h4>
+    <div class="manual-case-grid">
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="crear registrar agregar alta ficha dato nuevo cargar lote">
+        <summary>Agregar un dato que todavía falta</summary>
+        <ol class="manual-steps mt-2">
+          <li>En <strong>Tipo de dato</strong>, elige qué necesitas crear. Abre la tabla con <strong>Configurar orden</strong> si está oculta y usa <strong>Buscar</strong> para comprobar si ya existe.</li>
+          <li>Si es nuevo, pulsa <strong>Agregar</strong>, llena los campos y guarda. Para un lote como <strong>0406</strong>, escribe los cuatro dígitos tal como están en la tarja.</li>
+          <li>Si ese dato tiene que aparecer junto a otro, guarda la conexión en <strong>Enlazar</strong>. Por ejemplo, para que un lote nuevo aparezca al elegir el productor y la variedad, agrégalo en <strong>Datos de origen (trazabilidad)</strong>.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="ya existe duplicado mismo numero alta ficha repetida guardar enlace">
+        <summary>El dato o el enlace ya existe</summary>
+        <p>Si el programa te avisa que el dato ya existe, abre <strong>Editar</strong> para revisar la ficha guardada. Si se trata de una conexión, revisa la fila en <strong>Enlazar</strong> antes de volver a agregarla.</p>
+        <p>Si es un GTIN, compara el número y mira si dice peso fijo o variable. Si es un dato de trazabilidad, compara los seis campos. Dos filas del mismo lote pueden tener distintos sitios de producción.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-editar-dato" data-manual-case data-manual-keywords="modificar ficha corregir nombre csg csp codigo sector typo error ortografia cambiar dato">
+        <summary>Editar el contenido de un dato</summary>
+        <p>Usa <strong>Editar</strong> para corregir la ficha de un dato que ya existe. Por ejemplo, en <strong>Tipo de dato → Packing</strong>, selecciona <strong>127 P. Maitencillo</strong> para revisar su <strong>CSP 107135</strong>. El <strong>127</strong> es el código de sector.</p>
+        <p>Corrige el campo y pulsa <strong>Guardar</strong> o <strong>Guardar GTIN</strong>, según la ficha. El cambio se aplica a las etiquetas que usen esa ficha. Si corriges el <strong>CSG</strong> o el <strong>Var Interno</strong>, revisa también el código de lote de la barra superior y el <strong>Voice Pick Code</strong> impreso.</p>
+        <p>Si la pauta indica otro productor, lote o código para una combinación de trabajo, abre <strong>Enlazar</strong> y revisa la fila correspondiente.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="crear asociar enlazar vincular agregar conexion nueva par variedad gtin">
+        <summary>Agregar una conexión entre dos datos</summary>
+        <ol class="manual-steps mt-2">
+          <li>En <strong>PTI → Enlazar</strong>, elige <strong>Variedad con Variedad Imprime</strong> o <strong>Variedad Imprime con GTIN</strong>, según lo que necesitas asociar.</li>
+          <li>Elige el primer dato y revisa la tabla de enlaces guardados. Si falta esa pareja, elige el segundo dato. Si elegiste un GTIN, confirma si es de peso fijo o variable. Luego pulsa <strong>Agregar enlace</strong>.</li>
+          <li>Revisa la fila que guardaste. En <strong>Vista previa</strong>, vuelve a elegir el productor y el lote para ver si aparece el nombre o el código que agregaste.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-agregar-trazabilidad" data-manual-case data-manual-keywords="crear alta activar habilitar nuevo lote agregar trazabilidad boton gris bloqueado enlace no se habilita">
+        <summary>Agregar trazabilidad para un lote nuevo</summary>
+        <ol class="manual-steps mt-2">
+          <li>Abre <strong>PTI → Enlazar → Datos de origen (trazabilidad)</strong>. Para buscar un enlace de Vicuña, parte por <strong>Productor</strong>. Si aparecen muchas filas, elige también variedad, lote o nombre impreso. Usa <strong>Limpiar filtros</strong> si quieres empezar otra vez.</li>
+          <li>Para guardar, elige esos cuatro campos. Así se habilitan las listas de <strong>SdP</strong> y <strong>Color</strong>. Usa la pauta y la tarja para confirmar los seis datos. Por ejemplo, <strong>SANTA BERNARDITA</strong>, <strong>SWEET FAVORS</strong>, lote <strong>6667</strong>, <strong>31 IFG Sixteen - Sweet Favors™</strong>, <strong>60242</strong> y <strong>Table Grapes, Black Seedless</strong>.</li>
+          <li>Con los seis campos completos, pulsa <strong>Agregar enlace</strong> y revisa la fila. En PTI, comprueba que el nombre impreso también esté enlazado a la variedad de campo y al GTIN de la presentación.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-modificar-enlace" data-manual-case data-manual-keywords="modificar corregir reemplazar enlace me equivoque vincule mal cambie sdp color equivocado">
+        <summary>Modificar una conexión que quedó mal</summary>
+        <ol class="manual-steps mt-2">
+          <li>Busca la fila y revisa dónde está el error. Por ejemplo, si el SdP de la fila es distinto del que dice la tarja, averigua si los dos sitios se usaron para ese lote antes de quitar uno.</li>
+          <li>En trazabilidad y en los enlaces entre dos datos, agrega la combinación correcta y pruébala en <strong>Vista previa</strong>. Luego selecciona la fila equivocada y pulsa <strong>Quitar</strong>. Si cambiaste un enlace con GTIN, revisa primero si la confirmación incluye excepciones de bolsa.</li>
+          <li>Para cambiar una excepción de bolsa, abre su fila con <strong>Editar</strong> y pulsa <strong>Guardar excepción</strong>. Si la nueva excepción corresponde a otro GTIN, agrégala para ese GTIN, compruébala y desactiva la anterior si dejó de usarse.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <section data-manual-case-group>
+    <h4 class="manual-subhead">Cuándo falta una opción o aparece más de una</h4>
+    <div class="manual-case-grid">
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="no aparece productor variedad lote lista vacia sin opciones no hay enlaces para estos filtros vicuna">
+        <summary>Falta un productor, una variedad o un lote</summary>
+        <p>Si falta el <strong>Productor</strong> en PTI, búscalo en <strong>Tipo de dato</strong>, comprueba que esté activo y revisa que su ubicación corresponda a Vicuña para ese catálogo.</p>
+        <p>Si ya puedes elegir el productor y falta la <strong>Variedad</strong> o el <strong>Lote</strong>, revisa la tarja. En <strong>Datos de origen (trazabilidad)</strong>, busca primero por productor y después por variedad. Si no encuentras la fila, confirma los seis datos y guarda el enlace.</p>
+        <p>Si la tabla dice <strong>No hay enlaces para estos filtros</strong>, usa <strong>Limpiar filtros</strong> y vuelve a buscar por un solo dato para ubicar la fila.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-falta-gtin" data-manual-case data-manual-keywords="no aparece no muestra no sale desaparecio falta variedad imprimible gtin codigo de barra lista vacia sin opciones generador de etiquetas voice pick code">
+        <summary>Falta Variedad Imprime o GTIN</summary>
+        <ol class="manual-steps mt-2">
+          <li>Confirma el productor, la variedad y el lote en <strong>Datos de origen (trazabilidad)</strong>. Revisa qué nombre impreso figura allí.</li>
+          <li>Busca ese nombre en <strong>Variedad con Variedad Imprime</strong> y después en <strong>Variedad Imprime con GTIN</strong>. Comprueba que la ficha del nombre y el GTIN estén activos.</li>
+          <li>Revisa <strong>Es Peso Fijo</strong> en la vista previa. Si lo cambias, vuelve a comprobar <strong>Tipo Embalaje</strong>, <strong>Variedad Imprime</strong> y <strong>GTIN</strong> porque se vuelven a cargar.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="no aparece sdp color lista vacia falta sin color sin sdp origen sitio de produccion">
+        <summary>Falta el SdP o el Color</summary>
+        <p>En <strong>Datos de origen (trazabilidad)</strong>, busca por productor, variedad, lote y nombre impreso. Revisa si la fila contiene el <strong>SdP</strong> de la tarja y el <strong>Color</strong> que debe mostrar la etiqueta. Comprueba que ambos estén activos y que el SdP tenga código y ubicación de Vicuña.</p>
+        <p>En PTI, elegir otro SdP vuelve a cargar <strong>Color</strong>. Si la fila guardada ofrecía el dato equivocado, agrega y prueba la combinación correcta antes de quitar la antigua.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="dos sdp del mismo lote varias opciones sitio 60233 62233 duplicado">
+        <summary>El mismo lote ofrece dos SdP</summary>
+        <p>Un lote puede tener fruta de más de un sitio de producción. Por ejemplo, para <strong>LA COMPAÑÍA</strong>, <strong>SWEET GLOBE</strong>, lote <strong>0506</strong> y <strong>36 IFG Ten - Sweet Globe™</strong>, aparecen los SdP <strong>60233</strong> y <strong>62233</strong>.</p>
+        <p>Confirma cuál corresponde a la fruta que está en tu línea y elígelo al generar la etiqueta. Revisa que ese número aparezca en el campo <strong>SdP</strong> de la imagen. Si ambos están confirmados, usa el que indique cada tarja.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-actualizar-generador" data-manual-case data-manual-keywords="guarde cambie sigue igual no aparece escritorio voice pick code sincronizar actualizar catalogo">
+        <summary>Guardé el cambio y el Generador de Etiquetas sigue igual</summary>
+        <ol class="manual-steps mt-2">
+          <li>Cierra y vuelve a abrir <strong>Vista previa</strong> en el portal. Elige la combinación desde <strong>Productor</strong> y revisa la opción que cambiaste. Si falta aquí, vuelve al enlace o a la ficha para comprobar lo que guardaste.</li>
+          <li>En el <strong>Generador de Etiquetas</strong>, abre <strong>Mensajes del generador → Actualizar catálogo</strong> o acepta el aviso de cambios. Cuando termine, elige otra vez el productor, la variedad y el lote.</li>
+          <li>Genera una etiqueta de prueba y comprueba el dato cambiado antes de usarla en el turno.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <section data-manual-case-group>
+    <h4 class="manual-subhead">Antes de quitar o eliminar</h4>
+    <div class="manual-case-grid">
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="diferencia entre quitar eliminar desactivar cuando usar botones dato enlace conexion borrar">
+        <summary>¿Cuándo usar Quitar, Eliminar o Desactivar?</summary>
+        <ul class="manual-steps mt-2">
+          <li><strong>Quitar</strong> se usa en <strong>Enlazar</strong> para retirar una combinación concreta, como un GTIN asociado al nombre impreso equivocado.</li>
+          <li><strong>Eliminar</strong> se usa para borrar la ficha completa. Lee qué conexiones también se quitarán antes de confirmar.</li>
+          <li><strong>Desactivar</strong> se usa para ocultar por un tiempo una ficha que se podrá volver a usar. Después, <strong>Activar</strong> vuelve a ofrecerla en las listas que correspondan.</li>
+        </ul>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-quitar-trazabilidad" data-manual-case data-manual-keywords="borrar eliminar conexion enlazada origen trazabilidad recuperar me equivoque">
+        <summary>Quitar una fila de trazabilidad</summary>
+        <ol class="manual-steps mt-2">
+          <li>Busca por productor, variedad y lote. Lee también el nombre impreso, el SdP y el Color de la fila. Pueden existir varias filas del mismo lote.</li>
+          <li>Si confirmaste que la fila ya no corresponde, pulsa <strong>Quitar</strong>. Si era la única fila que relacionaba esos datos, alguna variedad, lote, SdP o color puede desaparecer de las listas. Revisa PTI y Ventana Uva.</li>
+          <li>Si quitaste una fila por error, vuelve a guardarla con los seis datos confirmados y revisa sus opciones en <strong>Vista previa</strong>.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-quitar-variedad" data-manual-case data-manual-keywords="borrar eliminar conexion enlace variedad con variedad imprime nombre fruta cuidado">
+        <summary>Quitar el enlace de una variedad con su nombre impreso</summary>
+        <p>En <strong>Variedad con Variedad Imprime</strong>, confirma la pareja exacta antes de pulsar <strong>Quitar</strong>. Ese nombre puede dejar de ofrecerse en PTI al elegir esa variedad de campo, aunque siga figurando en una fila de trazabilidad.</p>
+        <p>Prueba el nombre nuevo para los lotes que lo usarán antes de retirar el anterior. Después verifica <strong>Variedad Imprime</strong> y <strong>GTIN</strong> en la vista previa de esos lotes.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-quitar-gtin" data-manual-case data-manual-keywords="borrar eliminar conexion enlace gtin enlazado se borra excepcion ligada pierde quitar variedad imprime dependencias advertencia">
+        <summary>Quitar el enlace de Variedad Imprime con GTIN</summary>
+        <ol class="manual-steps mt-2">
+          <li>Confirma el <strong>GTIN</strong>, la <strong>Variedad Imprime</strong> y si la fila dice <strong>Peso fijo</strong> o <strong>Peso variable</strong>. Al quitarla, ese GTIN deja de aparecer para esa selección. Si era el último GTIN para ese tipo de peso, el nombre impreso también puede desaparecer de las listas de PTI.</li>
+          <li>Lee el aviso antes de confirmar. Las excepciones de bolsa asociadas a ese enlace también se eliminan. Si hay alguna que necesitas, cancela y anota el GTIN, el embalaje, la variedad y el código de cada fila antes de continuar.</li>
+          <li>Si quitaste la fila por error, vuelve a enlazar las dos fichas y guarda otra vez las excepciones que correspondían. Comprueba el número de la barra inferior con el embalaje de uso.</li>
+        </ol>
+      </details>
+      <details class="manual-action-card manual-case-detail" id="manual-eliminar-dato" data-manual-case data-manual-keywords="borrar ficha dato conectado enlazado gtin con otros datos en uso pierde relaciones aviso tambien se eliminaran">
+        <summary>Eliminar un dato que ya está enlazado</summary>
+        <p><strong>Eliminar</strong> quita la ficha entera. El aviso <strong>También se eliminarán</strong> indica cuántas conexiones dependen de ella.</p>
+        <ul class="manual-steps mt-2">
+          <li>Un <strong>productor, variedad, lote, SdP o color</strong> puede tener filas de trazabilidad que se quitarán al eliminarlo.</li>
+          <li>Una <strong>Variedad Imprime</strong> puede estar en trazabilidad, enlazada con variedades de campo y con GTIN.</li>
+          <li>Un <strong>GTIN</strong> puede tener enlaces con nombres impresos y excepciones de bolsa. Un <strong>Tipo de embalaje</strong> también puede tener excepciones asociadas.</li>
+        </ul>
+        <p>Revisa el nombre, el código y las conexiones del aviso. Si es un GTIN, revisa también el tipo de peso. Si otra línea usa ese dato o todavía tienes dudas, pulsa <strong>Cancelar</strong>. Si quieres ocultarlo por un tiempo, usa <strong>Activar o desactivar</strong> cuando el dato tenga esa opción.</p>
+        <p>Si aparece <strong>Revisa la confirmación de eliminación</strong>, vuelve a seleccionar el dato y lee el aviso actualizado. Las conexiones pueden haber cambiado desde la primera revisión.</p>
+      </details>
+      <details class="manual-action-card manual-case-detail" data-manual-case data-manual-keywords="ocultar dato temporal desactivar activar recuperar inactivo pausa dejar de usar">
+        <summary>Ocultar un dato por un tiempo y recuperarlo</summary>
+        <p>En PTI, abre <strong>Activar o desactivar</strong>, selecciona el dato y pulsa <strong>Desactivar</strong>. Dejará de ofrecerse en las listas que usan datos activos. Para habilitarlo de nuevo con sus enlaces, vuelve al mismo botón y pulsa <strong>Activar</strong>.</p>
+        <p>Si necesitas suspender solo una excepción de bolsa, abre su fila en <strong>Editar</strong>, desmarca <strong>Usar este código</strong> y pulsa <strong>Guardar excepción</strong>. La vista previa usará el siguiente código que corresponda.</p>
+      </details>
+    </div>
+  </section>
+</article>

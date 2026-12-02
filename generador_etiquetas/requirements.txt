@@ -1,0 +1,9 @@
+# Portal local del Generador de Etiquetas. Instrucciones en INSTALAR_EN_WINDOWS.txt.
+Django==5.2.19
+channels==4.3.2
+daphne==4.2.3
+django-extensions==4.1
+djangorestframework==3.16.1
+Pillow==12.3.0
+tzdata==2025.3
+whitenoise==6.12.0

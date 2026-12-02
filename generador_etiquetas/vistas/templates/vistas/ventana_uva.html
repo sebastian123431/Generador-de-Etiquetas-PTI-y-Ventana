@@ -1,0 +1,324 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generador de Etiquetas - Ventana Uva</title>
+  <link rel="icon" type="image/png" href="{% static 'vistas/img/logo-pti.png' %}?v=2">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'vistas/css/winforms.css' %}">
+  <!-- SortableJS para arrastrar y soltar -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script defer src="{% static 'vistas/js/explorador_catalogo.js' %}?v=2"></script>
+  <link rel="stylesheet" href="{% static 'vistas/css/portal.css' %}?v=2">
+  <script defer src="{% static 'vistas/js/modal_catalogo.js' %}?v=3"></script>
+  <script defer src="{% static 'vistas/js/filtros_trazabilidad.js' %}?v=1"></script>
+</head>
+
+<body class="portal" data-page="ventana_uva">
+  <!-- CSRF token para fetch() (POST JSON) -->
+  <form id="csrfFormUva" style="display:none;">{% csrf_token %}</form>
+
+  {% include 'vistas/cabecera_portal.html' with pagina='ventana_uva' %}
+
+  <!-- Contenido Principal -->
+  <main class="portal-wrap portal-main" id="contenido" tabindex="-1">
+    <header class="portal-page-head d-flex justify-content-between align-items-center">
+      <div>
+        <h1>Ventana Uva</h1>
+        <p>Busca o cambia los recibidores, calibres y otros datos de las etiquetas de uva.</p>
+      </div>
+      <div>
+        <button type="button" class="portal-button portal-button-primary" id="btnOpenVentanaPreviewModal" data-bs-toggle="modal" data-bs-target="#ventanaPreviewModal">
+          <i class="bi bi-eye-fill me-1" aria-hidden="true"></i> Vista previa
+        </button>
+      </div>
+    </header>
+
+    {% include 'vistas/explorador_catalogo.html' with pagina='ventana_uva' acciones_id='admin-actions' catalogo_inicial='recibidor' ordenable=True %}
+  </main>
+
+  <!-- Toast Flotante -->
+  <div class="wf-toast-container" role="status" aria-live="polite">
+    <div id="wfToast" class="wf-toast">
+      <i class="bi bi-check-circle-fill text-success fs-5" id="wfToastIcon"></i>
+      <span id="wfToastMsg">Orden guardado correctamente.</span>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: CATÁLOGOS (Agregar / Editar / Eliminar)
+       ==================================================================== -->
+  <div class="modal fade" id="catalogModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="catalogModalTitle">
+            <i class="bi bi-gear-wide-connected text-primary me-2"></i>Cambiar datos Uva
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="catalogModel">Tipo de dato</label>
+              <select id="catalogModel" class="form-select">
+                {% for m in catalog_models %}
+                  <option value="{{ m.key }}">{{ m.label }}</option>
+                {% endfor %}
+              </select>
+
+            </div>
+
+            <div class="col-md-6" id="catalogPickWrap">
+              <label class="form-label" for="catalogPick">Dato que quieres cambiar</label>
+              <select id="catalogPick" class="form-select"></select>
+            </div>
+
+            <div class="col-12">
+              <div id="catalogFields" class="row g-3"></div>
+            </div>
+
+            <div class="col-12" id="catalogPesoFijoWrap" style="display:none;">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="catalogPesoFijo">
+                <label class="form-check-label fw-bold" for="catalogPesoFijo">¿Es peso fijo?</label>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="alert alert-secondary mb-0 py-2 small" id="catalogInfo" style="display:none"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+          <button type="button" class="btn btn-primary px-4" id="catalogSubmit" style="background: var(--wf-blue); border-color: var(--wf-blue);">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: TRAZABILIDAD (Enlazar / Desvincular)
+       ==================================================================== -->
+  <div class="modal fade" id="trazaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="trazaModalTitle">
+            <i class="bi bi-diagram-3 text-primary me-2"></i>Enlazar datos
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="p-2 px-3 bg-light rounded border text-muted small mb-3 d-flex flex-wrap align-items-center gap-2">
+            <span id="trazaHint" class="flex-grow-1">Puedes consultar los enlaces de Vicuña sin filtros. Para agregar un enlace, completa los seis campos.</span>
+            <button type="button" id="trazaLimpiar" class="btn btn-sm btn-outline-secondary">Limpiar filtros</button>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label" for="trazaProductor">Productor</label>
+              <select id="trazaProductor" class="form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="trazaVariedad">Variedad</label>
+              <select id="trazaVariedad" class="form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="trazaLote">Lote</label>
+              <select id="trazaLote" class="form-select"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="trazaVariedadImprime">Variedad Imprime</label>
+              <select id="trazaVariedadImprime" class="form-select"></select>
+            </div>
+
+            <div class="col-md-6" id="trazaAddWrap">
+              <label class="form-label" for="trazaSdp">SdP</label>
+              <select id="trazaSdp" class="form-select"></select>
+            </div>
+            <div class="col-md-6" id="trazaAddWrap2">
+              <label class="form-label" for="trazaColor">Color</label>
+              <select id="trazaColor" class="form-select"></select>
+            </div>
+
+            <div class="col-12 d-flex gap-2 align-items-center pt-2" id="trazaAddActions">
+              <button type="button" class="btn btn-primary" id="trazaAdd" style="background: var(--wf-blue); border-color: var(--wf-blue);">
+                <i class="bi bi-link-45deg me-1"></i> Agregar enlace
+              </button>
+              <span class="text-success small fw-bold" id="trazaMsg"></span>
+            </div>
+
+            <div class="col-12 mt-3">
+              <div class="table-responsive bg-white rounded border overflow-auto" style="max-height:20rem" tabindex="0" role="region" aria-label="Enlaces guardados">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th style="width:85%">Relación Vinculada</th>
+                      <th style="width:15%" class="text-end">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trazaTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% include 'vistas/ventana_preview_modal.html' with modal_titulo='Vista previa de la etiqueta Ventana Uva' opciones_url='/vistas/ventana-uva/preview/opciones/' preview_url='/vistas/ventana-uva/preview.png' campos=campos_preview_uva download_filename='etiqueta_ventana_uva.png' mostrar_peso_fijo=True only %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% static 'vistas/js/ventana_preview.js' %}?v=3"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+        return '';
+      }
+      const csrfToken = (document.querySelector('input[name=csrfmiddlewaretoken]')||{}).value || getCookie('csrftoken') || '';
+      const qs = (s) => document.querySelector(s);
+      const qsa = (s) => Array.from(document.querySelectorAll(s));
+
+      async function fetchJSON(url, opts={}) {
+        const res = await fetch(url, opts);
+        const txt = await res.text();
+        let data = {};
+        try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { raw: txt }; }
+        if (!res.ok) throw new Error((data && (data.error || data.detail || data.message)) || txt || (`HTTP ${res.status}`));
+        return data;
+      }
+
+      // ====================================================================
+      // CATÁLOGOS MODAL
+      // ====================================================================
+      const openCatalog = crearModalCatalogo({
+        url: '/vistas/pti/catalog/', fetchJSON, csrfToken, showToast,
+        alGuardar: () => loadExplorerTable({ conservarPosicion: true }),
+      });
+
+      // ====================================================================
+      // TRAZABILIDAD MODAL
+      // ====================================================================
+      const trazaModal = new bootstrap.Modal(qs('#trazaModal'));
+      let trazaMode = 'link';
+
+      const filtrosTraza = crearFiltrosTrazabilidad({
+        prefijo: 'traza', boton: qs('#trazaAdd'), tabla: qs('#trazaTable'), fetchJSON,
+        activa: () => true, permiteAgregar: () => trazaMode !== 'unlink',
+        mostrarError: mensaje => showToast(mensaje, false),
+      });
+
+      async function addTraza() {
+        qs('#trazaMsg').textContent = '';
+        const f = filtrosTraza.seleccion();
+        await fetchJSON('/vistas/pti/traza/add/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({
+            ...f,
+            sdp_id: qs('#trazaSdp').value,
+            color_id: qs('#trazaColor').value,
+          }),
+        });
+        await filtrosTraza.cargarTabla();
+        qs('#trazaMsg').textContent = 'Enlace guardado.';
+      }
+
+      async function delTraza(id) {
+        await fetchJSON('/vistas/pti/traza/delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({ id }),
+        });
+        await filtrosTraza.cargarTabla();
+      }
+
+      function openTraza(mode) {
+        trazaMode = mode || 'link';
+        qs('#trazaModalTitle').innerHTML = (trazaMode === 'unlink')
+          ? '<i class="bi bi-dash-circle text-danger me-2"></i> Quitar enlaces'
+          : '<i class="bi bi-diagram-3 text-primary me-2"></i> Enlazar datos';
+        qs('#trazaHint').textContent = (trazaMode === 'unlink')
+          ? 'Busca el enlace en la lista y pulsa Quitar.'
+          : 'Puedes consultar los enlaces de Vicuña sin filtros. Para agregar un enlace, completa los seis campos.';
+
+        const showAdd = (trazaMode !== 'unlink');
+        qs('#trazaAddWrap').style.display = showAdd ? 'block' : 'none';
+        qs('#trazaAddWrap2').style.display = showAdd ? 'block' : 'none';
+        qs('#trazaAddActions').style.display = showAdd ? 'flex' : 'none';
+        filtrosTraza.cargar().then(() => trazaModal.show());
+      }
+
+      qs('#trazaAdd')?.addEventListener('click', addTraza);
+      qs('#trazaTable')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-traza-id]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-traza-id');
+        if (!confirm('¿Deseas quitar este enlace de trazabilidad?')) return;
+        delTraza(id);
+      });
+
+      // ====================================================================
+      // EXPLORADOR DE DATOS, REORDENAMIENTO Y NOTIFICACIONES TOAST
+      // ====================================================================
+      let toastTimer = null;
+      function showToast(msg, isSuccess=true) {
+        const toast = qs('#wfToast');
+        const icon = qs('#wfToastIcon');
+        const text = qs('#wfToastMsg');
+        if (!toast) return;
+        if (text) text.textContent = msg;
+        if (icon) {
+          icon.className = isSuccess 
+            ? 'bi bi-check-circle-fill text-success fs-5'
+            : 'bi bi-exclamation-triangle-fill text-danger fs-5';
+        }
+        if (isSuccess) {
+          toast.classList.remove('wf-toast-error');
+        } else {
+          toast.classList.add('wf-toast-error');
+        }
+        toast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+      }
+
+      const explorador = crearExploradorCatalogo({
+        selector: qs('#explorerModel'),
+        buscador: qs('#explorerSearch'),
+        tabla: qs('#explorerTableBody'),
+        ayuda: qs('#reorderAlert'),
+        fetchJSON, csrfToken, showToast, editarFila: openCatalog,
+      });
+      const loadExplorerTable = explorador.cargar;
+      qs('#btnQuickAdd')?.addEventListener('click', () => {
+        openCatalog('add', qs('#explorerModel').value);
+      });
+
+      // Botones originales de la pantalla
+      qsa('#admin-actions [data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const action = btn.getAttribute('data-action');
+          if (action === 'link') return openTraza('link');
+          if (action === 'unlink') return openTraza('unlink');
+          if (action === 'order') return explorador.prepararOrden(btn);
+          openCatalog(action, qs('#explorerModel')?.value);
+        });
+      });
+      loadExplorerTable();
+    });
+  </script>
+</body>
+</html>

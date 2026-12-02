@@ -1,0 +1,201 @@
+{% include 'vistas/manual_enlaces.html' %}
+
+<!-- SIMULADOR DE ETIQUETA Y FALTA DE GTIN -->
+{% include 'vistas/manual_simulador.html' %}
+
+<!-- ACCIONES DEL PORTAL PTI -->
+<article class="manual-section" id="sec-pti" role="tabpanel" aria-labelledby="manual-tab-pti" data-section="pti">
+  <div class="manual-section-head manual-feature">
+    <div>
+      <h3>Cambiar datos de PTI</h3>
+      <p>Usa <strong>Agregar</strong> para ingresar un dato nuevo, <strong>Editar</strong> para corregirlo y <strong>Enlazar</strong> para indicar con qué otros datos se puede usar. Después, comprueba el resultado en <strong>Vista previa</strong>.</p>
+    </div>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="preparar-pti">
+      <i class="bi bi-clipboard-check" aria-hidden="true"></i> Preparar una etiqueta PTI
+    </button>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="campos-pti">
+      <i class="bi bi-upc" aria-hidden="true"></i> Campos de la etiqueta PTI
+    </button>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="relaciones">
+      <i class="bi bi-diagram-3" aria-hidden="true"></i> Conexiones y casos comunes
+    </button>
+  </div>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-upc-scan" aria-hidden="true"></i> Agregar un GTIN para una variedad</h4>
+      <ol class="manual-steps">
+        <li>En <strong>Tipo de dato</strong>, elige <strong>GTIN</strong>. Para ver los que ya existen, abre la tabla con <strong>Configurar orden</strong> y escribe el número en <strong>Buscar</strong>. Fíjate si dice <strong>Peso fijo</strong> o <strong>Peso variable</strong>.</li>
+        <li>Si falta el código para esa presentación, pulsa <strong>Agregar</strong>. En <strong>GTIN</strong>, escribe el número completo que te indicaron para la etiqueta. Copia los ceros iniciales y sigue la instrucción recibida si te pidieron cambiar algún dígito.</li>
+        <li>Completa el <strong>PLU (4 dígitos)</strong> cuando corresponda. En <strong>Código de bolsa habitual</strong>, copia el número que va debajo de la barra de la bolsa. Marca <strong>¿Es peso fijo?</strong> solo si así lo indica la pauta y pulsa <strong>Guardar GTIN</strong>.</li>
+        <li>En <strong>Enlazar</strong>, elige <strong>Variedad Imprime con GTIN</strong>. Selecciona el nombre que va en la etiqueta y el GTIN recién guardado. Pulsa <strong>Agregar enlace</strong>.</li>
+        <li>En <strong>Vista previa</strong>, elige el productor, la variedad y el lote que usarán el código. Comprueba que aparezca en <strong>GTIN</strong> para la modalidad de peso correcta.</li>
+      </ol>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-pencil-square" aria-hidden="true"></i> Corregir un código de bolsa</h4>
+      <ol class="manual-steps">
+        <li>En <strong>PTI</strong>, elige <strong>GTIN</strong> en <strong>Tipo de dato</strong> y pulsa <strong>Editar</strong>. En <strong>Dato que quieres cambiar</strong>, selecciona el número y fíjate en su modalidad de peso.</li>
+        <li>Corrige <strong>Código de bolsa habitual</strong> con los ceros iniciales y pulsa <strong>Guardar GTIN</strong>. Por ejemplo, para Applause con <strong>BP</strong> y peso variable, busca <strong>17808771840220</strong> y comprueba <strong>0895397001781</strong> en ese campo.</li>
+        <li>Genera una <strong>Vista previa</strong> con el embalaje que usas. Compara el número bajo la barra inferior con el de la bolsa. Si el cambio corresponde solo a un embalaje o una variedad impresa, revisa la excepción de esa combinación.</li>
+      </ol>
+    </section>
+  </div>
+  <section class="manual-action-card mb-3" id="manual-excepciones-bolsa">
+    <h4 class="manual-card-title"><i class="bi bi-upc" aria-hidden="true"></i> Códigos de bolsa por embalaje</h4>
+    <p>Usa una <strong>excepción de código de bolsa</strong> cuando dos presentaciones comparten el mismo GTIN y una bolsa lleva un número distinto del habitual. El cambio se ve en la barra inferior de la etiqueta. La barra superior conserva el GTIN.</p>
+    <div class="manual-case-grid mt-3 mb-0">
+      <div>
+        <h5 class="h6 fw-semibold">Agregar o corregir una excepción</h5>
+        <ol class="manual-steps">
+          <li>Abre <strong>Enlazar → Excepciones de código de bolsa</strong>. La tabla muestra todas las excepciones. Usa <strong>Filtrar por GTIN</strong> si quieres ver las de un solo código y modalidad de peso.</li>
+          <li>Si ya ves la fila del embalaje y la variedad que necesitas, pulsa <strong>Editar</strong> en esa fila. Si falta, pulsa <strong>Agregar excepción</strong> y elige el <strong>GTIN de la excepción</strong>. Si aplicaste el filtro, el formulario parte con ese GTIN seleccionado.</li>
+          <li>Elige el <strong>Tipo de embalaje</strong>. En <strong>Variedad Imprime</strong>, elige un nombre específico o deja <strong>Todas las variedades</strong> si el código sirve para todo ese embalaje. Si el nombre no sale, revisa <strong>Variedad Imprime con GTIN</strong>.</li>
+          <li>Escribe el <strong>Código de bolsa</strong> tal como aparece en el envase, con sus ceros iniciales. Deja marcado <strong>Usar este código</strong>, pulsa <strong>Guardar excepción</strong> y comprueba que la fila diga <strong>Activo</strong>.</li>
+        </ol>
+      </div>
+      <div>
+        <h5 class="h6 fw-semibold">Qué código sale en la etiqueta</h5>
+        <ol class="manual-steps">
+          <li>Primero se usa la excepción activa para ese <strong>GTIN, embalaje y Variedad Imprime</strong>.</li>
+          <li>Si falta una excepción para esa variedad, se usa la que diga <strong>Todas las variedades</strong> para ese GTIN y embalaje.</li>
+          <li>Si ninguna excepción activa coincide, se usa el <strong>Código de bolsa habitual</strong> guardado en el GTIN. Los embalajes <strong>GRANEL</strong> y <strong>BWR</strong> omiten la barra de bolsa.</li>
+        </ol>
+        <p>Para dejar de usar una excepción, pulsa <strong>Editar</strong>, desmarca <strong>Usar este código</strong> y pulsa <strong>Guardar excepción</strong>. La fila quedará <strong>Inactiva</strong>. Para volver a usarla, marca la casilla y guarda otra vez.</p>
+      </div>
+    </div>
+    <h5 class="h6 fw-semibold mt-3">Caso de uso con Sweet Favors™</h5>
+    <ol class="manual-steps">
+      <li>Busca <strong>17808771840562 · Peso variable</strong>. La fila de <strong>BZUNF</strong> y <strong>31 IFG Sixteen - Sweet Favors™</strong> debe tener <strong>0019260000781</strong>.</li>
+      <li>Abre <strong>Vista previa</strong> y elige <strong>SANTA BERNARDITA</strong>, <strong>SWEET FAVORS</strong>, lote <strong>6667</strong> y <strong>P. Huancara</strong>. Para la prueba, usa <strong>0119</strong> en la fecha y <strong>01</strong> en línea.</li>
+      <li>Genera con <strong>BZUNF</strong> y comprueba <strong>0019260000781</strong> debajo de la barra inferior. Cambia a <strong>BP</strong> y genera otra vez. La barra inferior ahora debe decir <strong>7808771840565</strong>.</li>
+    </ol>
+    <p>Si vas a usar el cambio en el programa de escritorio, abre <strong>Mensajes del generador → Actualizar catálogo</strong> y genera otra etiqueta de prueba.</p>
+  </section>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-link-45deg" aria-hidden="true"></i> Habilitar una variedad o un lote nuevo</h4>
+      <p>Usa <strong>Tipo de dato → Agregar</strong> si falta una ficha. Luego abre <strong>Enlazar</strong> para guardar el nombre impreso, el GTIN y el origen que correspondan. En el caso «Agregar trazabilidad para un lote nuevo» encontrarás los seis campos y un ejemplo.</p>
+      <button type="button" class="portal-button mt-2" data-manual-section="relaciones">Ver casos de conexiones</button>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-geo-alt" aria-hidden="true"></i> Registrar la ubicación de un packing</h4>
+      <ol class="manual-steps">
+        <li>En <strong>Tipo de dato</strong>, elige <strong>Packing</strong>. Pulsa <strong>Editar</strong> para abrir su ficha o <strong>Agregar</strong> si el packing es nuevo.</li>
+        <li>Comprueba el nombre, el <strong>Código de sector</strong> y el <strong>CSP</strong>. En <strong>Ubicación</strong>, elige la que corresponda. Si falta, selecciona <strong>Crear ubicación</strong> y completa <strong>Región</strong>, <strong>Provincia</strong>, <strong>Comuna</strong>, <strong>GGN</strong> y <strong>GLN</strong>.</li>
+        <li>Conserva los ceros de los códigos y pulsa <strong>Guardar</strong>. En <strong>Vista previa</strong>, elige ese packing y revisa el CSP y los datos de ubicación antes de descargar la imagen.</li>
+      </ol>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-arrow-down-up" aria-hidden="true"></i> Cambiar el orden de una lista</h4>
+      <ol class="manual-steps">
+        <li>En <strong>Tipo de dato</strong>, elige la lista que quieres ordenar, por ejemplo <strong>GTIN</strong> o <strong>Packing</strong>.</li>
+        <li>Pulsa <strong>Configurar orden</strong> para abrir la tabla. Arrastra la fila desde el icono de la izquierda y suéltala en el lugar que quieres. El orden se guarda al soltar.</li>
+        <li>Si estabas usando <strong>Buscar</strong>, borra el texto para ver la lista completa y poder mover sus filas.</li>
+      </ol>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-toggle-on" aria-hidden="true"></i> Ocultar un dato o quitarlo de la lista</h4>
+      <p>Si un dato dejará de usarse por un tiempo, pulsa <strong>Activar o desactivar</strong>, selecciónalo y pulsa <strong>Desactivar</strong>. Dejará de ofrecerse donde se usan datos activos y conservará sus enlaces. Para recuperarlo, vuelve al mismo botón y pulsa <strong>Activar</strong>.</p>
+      <p>Si el dato se creó por error, pulsa <strong>Eliminar</strong> y revisa la confirmación. El aviso indica qué más se quitará, por ejemplo los enlaces de ese GTIN. Si tienes que comprobar alguno, cancela antes de confirmar.</p>
+    </section>
+  </div>
+</article>
+
+{% include 'vistas/manual_operacion_pti.html' %}
+{% include 'vistas/manual_campos_pti.html' %}
+
+{% include 'vistas/manual_ventana_uva.html' %}
+{% include 'vistas/manual_ventana_citrico.html' %}
+
+<!-- ACTUALIZACIONES Y USO POR EQUIPO -->
+<article class="manual-section" id="sec-actualizaciones" role="tabpanel" aria-labelledby="manual-tab-actualizaciones" data-section="actualizaciones">
+  <div class="manual-section-head">
+    <h3>Actualizaciones del generador</h3>
+    <p>En <strong>Administración → Equipos y actualizaciones</strong>, ubica el nombre en <strong>Equipos registrados</strong> para consultar su conexión, sus actualizaciones y el conteo de etiquetas.</p>
+  </div>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Un equipo sigue pendiente</h4>
+      <p>Revisa la columna de PTI, Ventana Uva o Ventana Cítrico según el cambio. <strong>Pendiente</strong> indica que el portal aún no tiene confirmación de esa actualización.</p>
+      <p>En el escritorio, el aviso de cambios te pregunta si quieres actualizar. Pulsa <strong>Sí</strong> para descargar el catálogo o <strong>No</strong> para seguir con tu copia actual. Puedes actualizar desde <strong>Mensajes del generador → Actualizar catálogo</strong>. Si sigue pendiente, al volver a abrir el programa verás el aviso y podrás decidir de nuevo.</p>
+      <p>Si la descarga se interrumpe, puedes seguir trabajando con el catálogo anterior. Cuando vuelva la conexión, pulsa <strong>Actualizar catálogo</strong> para intentarlo de nuevo.</p>
+      <p><strong>Actualizar vista.</strong> Vuelve a cargar el estado de los equipos. Busca la confirmación en <strong>Actividad de equipos</strong>.</p>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-pc-display" aria-hidden="true"></i> Distinguir conexión de uso</h4>
+      <p><strong>Último ingreso</strong> muestra la última apertura registrada. <strong>Última conexión</strong> muestra cuándo se comunicó el equipo por última vez. <strong>Sin generar por</strong> indica el tiempo que lleva sin registrar una etiqueta.</p>
+      <p>Para saber cuánto hizo, mira las etiquetas de <strong>hoy</strong> y el <strong>total</strong>. El panel indica desde qué fecha se cuentan.</p>
+    </section>
+  </div>
+</article>
+
+<!-- MENSAJES DEL ADMINISTRADOR -->
+<article class="manual-section" id="sec-mensajes" role="tabpanel" aria-labelledby="manual-tab-mensajes" data-section="mensajes">
+  <div class="manual-section-head">
+    <h3>Mensajes</h3>
+    <p>En <strong>Administración → Mensajes</strong> puedes escribir avisos, consultar los publicados y retirar los que ya pasaron.</p>
+  </div>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-envelope" aria-hidden="true"></i> Avisar de un cambio en packing</h4>
+      <p>Escribe un asunto que permita encontrarlo, por ejemplo, «Nuevo GTIN de Applause». En el mensaje, indica qué cambió, qué código deben elegir y desde cuándo. Pulsa <strong>Publicar mensaje</strong>.</p>
+      <p>Después de publicar, confirma el asunto y la fecha en <strong>Mensajes publicados</strong>.</p>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-inbox" aria-hidden="true"></i> El aviso ya no corresponde</h4>
+      <p><strong>Retirar del generador</strong> deja de mostrar el aviso a los equipos y lo mueve al <strong>Historial de mensajes retirados</strong>. Desde ahí, <strong>Eliminar definitivamente</strong> lo borra del historial.</p>
+    </section>
+  </div>
+</article>
+
+<!-- TEMPORADA PARA LA FECHA AGRÍCOLA -->
+<article class="manual-section" id="sec-temporadas" role="tabpanel" aria-labelledby="manual-tab-temporadas" data-section="temporadas">
+  <div class="manual-section-head">
+    <h3>Temporadas del generador</h3>
+    <p>En <strong>Administración → Temporadas</strong> puedes guardar los años de trabajo y elegir cuál se usará para la <strong>Fecha Agrícola</strong> en la vista previa de PTI.</p>
+  </div>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Preparar la temporada siguiente</h4>
+      <p>Completa el nombre y los años. Si tienes que dejarla preparada, quita la marca de <strong>Temporada Activa</strong> antes de pulsar <strong>Guardar</strong>.</p>
+      <p>Cuando corresponda usarla, pulsa su nombre en <strong>Temporadas guardadas</strong>. Solo una queda activa. Comprueba el cambio en el recuadro <strong>Temporada Activa</strong>.</p>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-calendar-event" aria-hidden="true"></i> Comprobar el año desde PTI</h4>
+      <p>En <strong>Vista previa</strong>, prueba <strong>0119</strong> para el 19 de noviembre del año de inicio y <strong>0301</strong> para el 1 de enero del año siguiente.</p>
+      <p>Si el código es inválido, verás <strong>ERROR</strong> en la fecha de la vista previa. También puedes comparar ambos casos en el <strong>Simulador</strong>.</p>
+    </section>
+  </div>
+</article>
+
+<!-- REVISIÓN DE DATOS EN LA VISTA PREVIA DEL PORTAL -->
+<article class="manual-section" id="sec-vista-previa" role="tabpanel" aria-labelledby="manual-tab-vista-previa" data-section="vista-previa">
+  <div class="manual-section-head manual-feature">
+    <div>
+      <h3>Vista previa de PTI</h3>
+      <p>Genera una imagen para comparar la etiqueta con la pauta y la tarja antes de guardarla o usarla.</p>
+    </div>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="campos-pti">
+      <i class="bi bi-upc" aria-hidden="true"></i> Consultar el significado de un campo
+    </button>
+  </div>
+  <div class="manual-case-grid">
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-eye" aria-hidden="true"></i> Revisar un cambio</h4>
+      <ol class="manual-steps">
+        <li>En <strong>PTI</strong>, pulsa <strong>Vista previa</strong>. Marca <strong>Es Peso Fijo</strong> si corresponde. Elige <strong>Productor</strong>, <strong>Variedad</strong>, <strong>Lote</strong> y <strong>Variedad Imprime</strong>. Después confirma el <strong>GTIN</strong>, el <strong>SdP</strong> y el <strong>Color</strong>.</li>
+        <li>Completa los datos de embalaje según la pauta. Escribe los cuatro dígitos en <strong>Fecha Agri.</strong> y dos caracteres en <strong>Línea</strong>. Por ejemplo, <strong>0202</strong> y <strong>09</strong>.</li>
+        <li>Pulsa <strong>Generar vista previa</strong>. Revisa los datos de origen, los dos códigos de barras y el lote con su línea. Cuando esté lista, usa <strong>Descargar PNG</strong> para guardar la imagen.</li>
+      </ol>
+    </section>
+    <section class="manual-action-card">
+      <h4 class="manual-card-title"><i class="bi bi-list-check" aria-hidden="true"></i> Si falta un dato o la descarga</h4>
+      <ul class="manual-steps">
+        <li>Si una lista está vacía, revisa que los datos de la tarja estén activos y que se hayan guardado juntos en <strong>Enlazar</strong>.</li>
+        <li>Si la fecha dice <strong>ERROR</strong>, revisa los cuatro dígitos y la temporada activa. Corrige lo que corresponda y genera la imagen otra vez.</li>
+        <li>Si aparece un aviso sobre <strong>CSP</strong>, <strong>Ubicación</strong>, <strong>GGN</strong> o <strong>GLN</strong>, completa los datos en la ficha del <strong>Packing</strong> y vuelve a generar.</li>
+      </ul>
+    </section>
+  </div>
+  <p class="manual-note">Si estás aprendiendo, usa el <strong>Simulador</strong> para practicar con los ejemplos sin guardar cambios.</p>
+</article>

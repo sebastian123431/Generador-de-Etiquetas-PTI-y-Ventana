@@ -1,0 +1,64 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generador de Etiquetas - Menú</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{% static 'vistas/css/winforms.css' %}">
+</head>
+<body class="wf-page" data-page="menu">
+
+  <header>
+    <div class="wf-topbar">
+      <div class="wf-topbar-inner">
+        <div class="wf-brand">
+          <div class="wf-title">Generador de Etiquetas</div>
+          <div class="wf-subtitle">Menú principal</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="wf-menubar">
+    <div class="wf-menubar-inner">
+      <a class="wf-menuitem" data-page="menu" href="{% url 'menu_principal' %}">Inicio</a>
+      <a class="wf-menuitem" data-page="pti" href="{% url 'pti' %}">PTI</a>
+      <a class="wf-menuitem" data-page="ventana_citrico" href="{% url 'ventana_citrico' %}">Ventana Cítrico</a>
+      <a class="wf-menuitem" data-page="ventana_uva" href="{% url 'ventana_uva' %}">Ventana Uva</a>
+      <div class="wf-menuspacer"></div>
+      <a class="wf-menuitem wf-menuitem-exit" href="{% url 'logout' %}">Salir</a>
+    </div>
+  </nav>
+  </header>
+
+  <main class="wf-main">
+    <section class="wf-card">
+      <div class="wf-section-title">
+        <div>
+          <h2 class="wf-h2">Accesos</h2>
+          <p class="wf-muted">Elige un generador para empezar.</p>
+        </div>
+      </div>
+
+      <div class="wf-dashboard">
+        <a class="wf-tile" href="{% url 'pti' %}">
+          <h3 class="wf-tile-title">PTI</h3>
+          <p class="wf-tile-desc">Administración de catálogos y enlaces, impresión PTI.</p>
+        </a>
+
+
+        <a class="wf-tile" href="{% url 'ventana_uva' %}">
+          <h3 class="wf-tile-title">Ventana Uva</h3>
+          <p class="wf-tile-desc">Generación de etiqueta Ventana para Uvas con preview.</p>
+        </a>
+
+        <a class="wf-tile" href="{% url 'ventana_citrico' %}">
+          <h3 class="wf-tile-title">Ventana Cítrico</h3>
+          <p class="wf-tile-desc">Generación de etiqueta Ventana con preview.</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+</body>

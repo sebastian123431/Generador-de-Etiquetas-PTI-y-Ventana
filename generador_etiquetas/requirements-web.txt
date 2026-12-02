@@ -1,0 +1,6 @@
+# Producción en Windows de 64 bits con Python 3.14.
+-c constraints-web.txt
+-r requirements.txt
+django-axes==9.1.0
+uvicorn==0.54.0
+websockets==17.4

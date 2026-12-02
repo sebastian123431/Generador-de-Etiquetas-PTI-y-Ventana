@@ -1,0 +1,11 @@
+<nav class="portal-admin-nav" aria-label="Administración">
+  <a class="portal-button" href="{% url 'actualizaciones_pti' %}"{% if seccion == 'equipos' %} aria-current="page"{% endif %}>
+    Equipos y actualizaciones
+  </a>
+  <a class="portal-button" href="{% url 'mensajes_administracion' %}"{% if seccion == 'mensajes' %} aria-current="page"{% endif %}>
+    Mensajes
+  </a>
+  <a class="portal-button" href="{% url 'temporadas_administracion' %}"{% if seccion == 'temporadas' %} aria-current="page"{% endif %}>
+    Temporadas
+  </a>
+</nav>

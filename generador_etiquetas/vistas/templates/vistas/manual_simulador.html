@@ -1,0 +1,115 @@
+<article class="manual-section" id="sec-simulador" role="tabpanel" aria-labelledby="manual-tab-simulador" data-section="simulador">
+  <div class="manual-section-head manual-feature manual-feature-practice">
+    <div>
+      <h3>Practica con una etiqueta PTI</h3>
+      <p>Completa los datos de la caja y pulsa <strong>Generar etiqueta de práctica</strong>. Luego elige una parte de la imagen, como <strong>Barra superior de la etiqueta</strong> o <strong>PLU y bolsa</strong>, para ver qué datos contiene y de dónde salen.</p>
+    </div>
+    <button type="button" class="portal-button manual-feature-button" data-manual-section="campos-pti">
+      <i class="bi bi-upc" aria-hidden="true"></i> Consultar los campos de la PTI
+    </button>
+  </div>
+
+  <!-- CAMPOS DE PRÁCTICA Y DATOS QUE SE COMPLETAN SOLOS -->
+  <form class="manual-practice-grid" id="manualSimulador" data-opciones="{% url 'pti_preview_options' %}" data-vista="{% url 'pti_preview_png' %}">
+    <div class="manual-action-card manual-practice-form">
+      <h4 class="manual-card-title"><i class="bi bi-sliders" aria-hidden="true"></i> Datos de la caja</h4>
+      <div class="manual-sim-grid">
+        <label for="simProductorSelect">Productor
+          <select id="simProductorSelect" class="form-select" name="productor"></select>
+        </label>
+        <label for="simVariedadSelect">Variedad
+          <select id="simVariedadSelect" class="form-select" name="variedad"></select>
+        </label>
+        <label for="simLoteSelect">Lote
+          <select id="simLoteSelect" class="form-select" name="lote"></select>
+        </label>
+        <label class="manual-sim-wide" for="simVariedadImprimeSelect">Variedad Imprime
+          <select id="simVariedadImprimeSelect" class="form-select" name="variedad_imprime"></select>
+        </label>
+        <label for="simGtinSelect">GTIN
+          <select id="simGtinSelect" class="form-select" name="gtin"></select>
+        </label>
+        <label for="simPacking">Packing
+          <select id="simPacking" class="form-select" name="packing"></select>
+        </label>
+        <label for="simPeso">Peso
+          <select id="simPeso" class="form-select" name="peso"></select>
+        </label>
+        <label for="simCatSag">CAT (SAG)
+          <select id="simCatSag" class="form-select" name="cat_sag"></select>
+        </label>
+        <label for="simCalibre">Calibre (SAG)
+          <select id="simCalibre" class="form-select" name="calibre_sag"></select>
+        </label>
+        <label for="simEmbalajeSelect">Tipo Embalaje
+          <select id="simEmbalajeSelect" class="form-select" name="tipo_embalaje"></select>
+        </label>
+        <label for="simFecha">Fecha Agrícola
+          <input id="simFecha" class="form-control" name="fecha_agricola" type="text" maxlength="4" inputmode="numeric" value="0119" aria-describedby="simFechaAyuda">
+          <small id="simFechaAyuda">0119 significa 19 de noviembre.</small>
+        </label>
+        <label for="simLinea">Línea
+          <input id="simLinea" class="form-control" name="linea" type="text" minlength="2" value="01" required>
+        </label>
+      </div>
+      <label for="simPesoFijo" class="manual-sim-checkbox">
+        <input id="simPesoFijo" class="form-check-input" type="checkbox" name="es_peso_fijo" value="1">
+        Es Peso Fijo
+      </label>
+
+      <dl class="manual-sim-origen">
+        <div><dt>SdP</dt><dd data-sim-origen="sdp">—</dd></div>
+        <div><dt>Color</dt><dd data-sim-origen="color">—</dd></div>
+      </dl>
+
+      <!-- GENERACIÓN Y EJERCICIO DE ENLACE FALTANTE -->
+      <div class="manual-sim-acciones">
+        <button type="submit" id="btnSimGenerar" class="portal-button portal-button-primary" disabled>Generar etiqueta de práctica</button>
+        <button type="button" id="btnSimRomperEnlace" class="portal-button" disabled>Simular falta de GTIN</button>
+        <button type="button" id="btnSimRestaurar" class="portal-button" hidden>Recuperar GTIN</button>
+      </div>
+    </div>
+    <section class="manual-action-card manual-practice-result" aria-labelledby="simResultadoTitulo">
+      <h4 class="manual-card-title" id="simResultadoTitulo"><i class="bi bi-tag" aria-hidden="true"></i> Etiqueta de práctica</h4>
+      <p id="simEstado" role="status"></p>
+      <div class="manual-sim-placeholder" id="simVistaVacia">
+        <i class="bi bi-upc-scan" aria-hidden="true"></i>
+        <p>Genera la etiqueta para revisar el lote, la fecha y los códigos. Las selecciones que hagas aquí son de práctica.</p>
+      </div>
+      <div id="simResultado" hidden>
+        <div id="simPartes" class="manual-sim-partes" role="group" aria-label="Partes de la etiqueta"></div>
+        <div class="manual-sim-desglose">
+          <div class="manual-sim-imagen">
+            <img id="simLabelImg" class="manual-sim-etiqueta" alt="Etiqueta PTI de práctica" width="1280" height="1040">
+            <span id="simMarca" class="manual-sim-marca" aria-hidden="true"></span>
+          </div>
+          <div class="manual-sim-explicacion" id="simExplicacion" aria-live="polite">
+            <h5 id="simParteTitulo"></h5>
+            <dl id="simCamposEtiqueta"></dl>
+          </div>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <!-- EJERCICIOS CON RESULTADOS QUE SE PUEDEN COMPARAR -->
+  <h4 class="manual-subhead">Casos para probar</h4>
+  <div class="manual-case-grid">
+    <details class="manual-action-card manual-case-detail" data-manual-case>
+      <summary><i class="bi bi-link-45deg" aria-hidden="true"></i> Falta un GTIN</summary>
+      <p>Pulsa <strong>Simular falta de GTIN</strong>. Comprueba que la lista quede vacía y que la etiqueta no se pueda generar. Usa <strong>Recuperar GTIN</strong> para continuar.</p>
+    </details>
+    <details class="manual-action-card manual-case-detail" data-manual-case>
+      <summary><i class="bi bi-box-seam" aria-hidden="true"></i> BP o GRANEL</summary>
+      <p>Genera con <strong>BP</strong>. Cambia a <strong>GRANEL</strong> y vuelve a generar. El GTIN superior se conserva y la barra de bolsa desaparece.</p>
+    </details>
+    <details class="manual-action-card manual-case-detail" data-manual-case>
+      <summary><i class="bi bi-check2-square" aria-hidden="true"></i> Otras opciones con peso fijo</summary>
+      <p>Marca <strong>Es Peso Fijo</strong>. Revisa las listas de <strong>Tipo Embalaje</strong> y <strong>GTIN</strong>. Si alguna opción no aparece, quita la marca y compara.</p>
+    </details>
+    <details class="manual-action-card manual-case-detail" data-manual-case>
+      <summary><i class="bi bi-calendar-x" aria-hidden="true"></i> Una fecha fuera de rango</summary>
+      <p>Escribe <strong>0801</strong> y genera. Busca <strong>ERROR</strong> en la fecha de la etiqueta. Vuelve a <strong>0119</strong> y genera para ver el 19 de noviembre.</p>
+    </details>
+  </div>
+</article>

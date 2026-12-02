@@ -1,0 +1,67 @@
+from django.db import models
+
+# Modelos para PTI, Ventana y Ventana Uva
+
+class EtiquetaPTI(models.Model):
+	peso = models.ForeignKey('etiquetasapp.Peso', on_delete=models.SET_NULL, null=True)
+	packing = models.ForeignKey('etiquetasapp.Packing', on_delete=models.SET_NULL, null=True)
+	cat_sag = models.ForeignKey('etiquetasapp.CategoriaSAG', on_delete=models.SET_NULL, null=True)
+	fecha_agricola = models.CharField(max_length=10)
+	linea = models.CharField(max_length=10)
+	productor = models.ForeignKey('etiquetasapp.Productor', on_delete=models.SET_NULL, null=True)
+	variedad = models.ForeignKey('etiquetasapp.Variedad', on_delete=models.SET_NULL, null=True)
+	lote = models.ForeignKey('etiquetasapp.Lote', on_delete=models.SET_NULL, null=True)
+	variedad_imprime = models.ForeignKey('etiquetasapp.VariedadImprime', on_delete=models.SET_NULL, null=True)
+	color = models.ForeignKey('etiquetasapp.Color', on_delete=models.SET_NULL, null=True)
+	gtin = models.ForeignKey('etiquetasapp.GTIN', on_delete=models.SET_NULL, null=True)
+	tipo_embalaje = models.ForeignKey('etiquetasapp.TipoEmbalaje', on_delete=models.SET_NULL, null=True)
+	calibre_sag = models.ForeignKey('etiquetasapp.Calibre', on_delete=models.SET_NULL, null=True)
+	sdp = models.ForeignKey('etiquetasapp.SDP', on_delete=models.SET_NULL, null=True)
+	es_peso_fijo = models.BooleanField(default=False)
+	creado_en = models.DateTimeField(auto_now_add=True)
+	actualizado_en = models.DateTimeField(auto_now=True)
+
+class EtiquetaVentana(models.Model):
+	recibidor = models.ForeignKey('etiquetasapp.Recibidor', on_delete=models.SET_NULL, null=True)
+	peso = models.ForeignKey('etiquetasapp.Peso', on_delete=models.SET_NULL, null=True)
+	packing = models.ForeignKey('etiquetasapp.Packing', on_delete=models.SET_NULL, null=True)
+	cat_sag = models.ForeignKey('etiquetasapp.CategoriaSAG', on_delete=models.SET_NULL, null=True)
+	fecha_agricola = models.CharField(max_length=10)
+	linea = models.CharField(max_length=10)
+	productor = models.ForeignKey('etiquetasapp.Productor', on_delete=models.SET_NULL, null=True)
+	variedad = models.ForeignKey('etiquetasapp.Variedad', on_delete=models.SET_NULL, null=True)
+	lote = models.ForeignKey('etiquetasapp.Lote', on_delete=models.SET_NULL, null=True)
+	variedad_imprime = models.ForeignKey('etiquetasapp.VariedadImprime', on_delete=models.SET_NULL, null=True)
+	color = models.ForeignKey('etiquetasapp.Color', on_delete=models.SET_NULL, null=True)
+	tipo_embalaje = models.ForeignKey('etiquetasapp.TipoEmbalaje', on_delete=models.SET_NULL, null=True)
+	calibre_sag = models.ForeignKey('etiquetasapp.Calibre', on_delete=models.SET_NULL, null=True)
+	sdp = models.ForeignKey('etiquetasapp.SDP', on_delete=models.SET_NULL, null=True)
+	cantidad_cajas = models.ForeignKey('etiquetasapp.Cantidad_Cajas', on_delete=models.SET_NULL, null=True)
+	es_peso_fijo = models.BooleanField(default=False)
+	creado_en = models.DateTimeField(auto_now_add=True)
+	actualizado_en = models.DateTimeField(auto_now=True)
+
+class EtiquetaVentanaUva(models.Model):
+	recibidor = models.ForeignKey('etiquetasapp.Recibidor', on_delete=models.SET_NULL, null=True)
+	peso = models.ForeignKey('etiquetasapp.Peso', on_delete=models.SET_NULL, null=True)
+	packing = models.ForeignKey('etiquetasapp.Packing', on_delete=models.SET_NULL, null=True)
+	cat_sag = models.ForeignKey('etiquetasapp.CategoriaSAG', on_delete=models.SET_NULL, null=True)
+	fecha_agricola = models.CharField(max_length=10)
+	linea = models.CharField(max_length=10)
+	productor = models.ForeignKey('etiquetasapp.Productor', on_delete=models.SET_NULL, null=True)
+	variedad = models.ForeignKey('etiquetasapp.Variedad', on_delete=models.SET_NULL, null=True)
+	lote = models.ForeignKey('etiquetasapp.Lote', on_delete=models.SET_NULL, null=True)
+	variedad_imprime = models.ForeignKey('etiquetasapp.VariedadImprime', on_delete=models.SET_NULL, null=True)
+	color = models.ForeignKey('etiquetasapp.Color', on_delete=models.SET_NULL, null=True)
+	tipo_embalaje = models.ForeignKey('etiquetasapp.TipoEmbalaje', on_delete=models.SET_NULL, null=True)
+	calibre_sag = models.ForeignKey('etiquetasapp.Calibre', on_delete=models.SET_NULL, null=True)
+	sdp = models.ForeignKey('etiquetasapp.SDP', on_delete=models.SET_NULL, null=True)
+	cantidad_cajas = models.ForeignKey('etiquetasapp.Cantidad_Cajas', on_delete=models.SET_NULL, null=True)
+	es_peso_fijo = models.BooleanField(default=False)
+	creado_en = models.DateTimeField(auto_now_add=True)
+	actualizado_en = models.DateTimeField(auto_now=True)
+
+class OrdenCatalogo(models.Model):
+	catalogo = models.CharField(max_length=50, primary_key=True)
+	ids = models.JSONField(default=list)
+

@@ -1,0 +1,123 @@
+{% load static tz %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mensajes - Generador de Etiquetas</title>
+  <link rel="icon" type="image/png" href="{% static 'vistas/img/logo-pti.png' %}?v=2">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'vistas/css/portal.css' %}?v=4">
+</head>
+<body class="portal">
+  {% include 'vistas/cabecera_portal.html' with pagina='mensajes' %}
+  <main class="portal-wrap portal-main" id="contenido" tabindex="-1">
+    {% include 'vistas/navegacion_administracion.html' with seccion='mensajes' %}
+    <header class="portal-page-head">
+      <div>
+        <h1>Mensajes</h1>
+        <p>Los mensajes aparecen en el sobre del generador de todos los equipos.</p>
+      </div>
+    </header>
+
+    {% for aviso in messages %}
+      <p class="alert alert-success" role="status">{{ aviso }}</p>
+    {% endfor %}
+
+    <div class="portal-admin-messages">
+      <section class="portal-admin-panel" aria-labelledby="redactar-mensaje">
+        <h2 id="redactar-mensaje">Escribir un mensaje</h2>
+        <form method="post" class="portal-message-form mt-3">
+          {% csrf_token %}
+          {{ formulario.publicacion }}
+          {% if formulario.publicacion.errors %}
+            <p class="alert alert-danger small" role="alert">Vuelve a abrir esta página e intenta publicar otra vez.</p>
+          {% endif %}
+          {% for campo in formulario.visible_fields %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+              {{ campo }}
+              {% if campo.errors %}
+                <div class="text-danger small mt-1" id="{{ campo.auto_id }}_error" role="alert">
+                  {% for error in campo.errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="portal-button portal-button-primary">
+            Publicar mensaje
+          </button>
+        </form>
+      </section>
+
+      <section class="portal-admin-panel" aria-labelledby="mensajes-publicados">
+        <h2 id="mensajes-publicados">Mensajes publicados</h2>
+        {% timezone "America/Santiago" %}
+          <ul class="portal-message-list">
+            {% for publicado in publicados %}
+              <li>
+                <h3>{{ publicado.asunto }}</h3>
+                <p class="portal-message-body">{{ publicado.detalle }}</p>
+                <div class="text-muted small">
+                  <time datetime="{{ publicado.fecha|date:'c' }}">{{ publicado.fecha|date:"d/m/Y H:i" }}</time>
+                  {% if publicado.autor %} · {{ publicado.autor.get_username }}{% endif %}
+                </div>
+                <form class="mt-2" method="post" action="{% url 'retirar_mensaje_administracion' publicado.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="portal-button portal-button-danger">
+                    Retirar del generador
+                  </button>
+                </form>
+              </li>
+            {% empty %}
+              <li class="text-muted">Aquí aparecerán tus mensajes cuando los publiques.</li>
+            {% endfor %}
+          </ul>
+        {% endtimezone %}
+        {% if publicados.has_other_pages %}
+          <nav class="d-flex gap-2 mt-3" aria-label="Mensajes publicados">
+            {% if publicados.has_previous %}
+              <a class="portal-button" href="?pagina={{ publicados.previous_page_number }}">Más recientes</a>
+            {% endif %}
+            {% if publicados.has_next %}
+              <a class="portal-button" href="?pagina={{ publicados.next_page_number }}">Más antiguos</a>
+            {% endif %}
+          </nav>
+        {% endif %}
+
+        {% if retirados %}
+          <details class="mt-4 pt-3 border-top">
+            <summary class="text-muted fw-bold" style="cursor: pointer; user-select: none;">
+              Historial de mensajes retirados ({{ retirados|length }})
+            </summary>
+            {% timezone "America/Santiago" %}
+              <ul class="portal-message-list mt-3">
+                {% for retirado in retirados %}
+                  <li class="opacity-75">
+                    <h3>{{ retirado.asunto }}</h3>
+                    <p class="portal-message-body">{{ retirado.detalle }}</p>
+                    <div class="text-muted small">
+                      Publicado: <time datetime="{{ retirado.fecha|date:'c' }}">{{ retirado.fecha|date:"d/m/Y H:i" }}</time>
+                      {% if retirado.autor %} · {{ retirado.autor.get_username }}{% endif %}
+                    </div>
+                    <div class="small text-danger mt-1">
+                      Retirado el <time datetime="{{ retirado.retirado_en|date:'c' }}">{{ retirado.retirado_en|date:"d/m/Y H:i" }}</time>
+                    </div>
+                    <form class="mt-2" method="post" action="{% url 'eliminar_mensaje_administracion' retirado.pk %}" onsubmit="return confirm('¿Está seguro de eliminar definitivamente este mensaje del sistema?');">
+                      {% csrf_token %}
+                      <button type="submit" class="portal-button portal-button-danger" style="padding: 4px 10px; font-size: 0.85rem;">
+                        Eliminar definitivamente
+                      </button>
+                    </form>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endtimezone %}
+          </details>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!-- ====================================================================
+     MODAL: VISTA PREVIA VENTANA (UVA / CÍTRICOS)
+     ==================================================================== -->
+<div class="modal fade" id="ventanaPreviewModal" tabindex="-1" aria-labelledby="ventanaPreviewModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title" id="ventanaPreviewModalTitle">
+          <i class="bi bi-tag-fill text-primary me-2"></i>{{ modal_titulo }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <!-- Columna Izquierda: Parámetros y Selectores -->
+          <div class="col-lg-5">
+            <div class="card h-100 border-0 bg-light p-3">
+              <form class="row g-2" id="ventanaPreviewForm"
+                    data-opciones="{{ opciones_url }}" data-preview="{{ preview_url }}">
+                <div class="col-12 d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                  <h6 class="fw-bold mb-0 text-secondary">
+                    <i class="bi bi-sliders me-1"></i> Parámetros de la Etiqueta
+                  </h6>
+                </div>
+                {% if mostrar_peso_fijo %}
+                  <div class="col-12 form-check ms-2">
+                    <input class="form-check-input" type="checkbox" id="prevVentanaPesoFijo" name="es_peso_fijo" value="1">
+                    <label class="form-check-label" for="prevVentanaPesoFijo">Peso fijo</label>
+                  </div>
+                {% endif %}
+                {% include 'vistas/ventana_opciones_preview.html' with campos=campos only %}
+                <div class="col-12 mt-3 pt-2 border-top d-flex gap-2">
+                  <button type="submit" class="btn btn-primary btn-sm flex-grow-1" id="btnActualizarVentanaPreview" disabled>
+                    <i class="bi bi-arrow-repeat me-1"></i> Generar vista previa
+                  </button>
+                  <a id="btnDescargarVentanaPreview" class="btn btn-outline-success btn-sm" download="{{ download_filename|default:'etiqueta_ventana.png' }}" hidden>
+                    <i class="bi bi-download me-1"></i> Descargar PNG
+                  </a>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Vista Previa 1600x800 en Vivo -->
+          <div class="col-lg-7 text-center">
+            <div class="card h-100 border-0 bg-light p-3 d-flex flex-column justify-content-between align-items-center">
+              <div class="position-relative w-100 d-flex flex-column justify-content-center align-items-center" style="min-height: 420px;">
+                <div id="ventanaModalSpinner" role="status" class="position-absolute top-50 start-50 translate-middle text-center" hidden>
+                  <div class="spinner-border text-primary" aria-hidden="true"></div>
+                  <div class="small text-muted mt-2">Generando etiqueta…</div>
+                </div>
+                <p id="ventanaPreviewEstado" role="status" class="mb-0 text-muted"></p>
+                <img id="ventanaModalPreviewImg" alt="Vista previa de la etiqueta"
+                     class="img-fluid rounded border shadow-sm" style="max-height: 420px; width: auto; max-width: 100%; object-fit: contain;" hidden>
+              </div>
+              <div class="w-100 mt-2 text-muted small d-flex justify-content-between align-items-center px-1 flex-wrap gap-2">
+                <span><i class="bi bi-patch-check-fill text-success me-1"></i><strong>1600 &times; 800 px · Ventana Oficial</strong></span>
+                <span><i class="bi bi-qr-code text-primary me-1"></i>Renderizado de alta resolución</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>

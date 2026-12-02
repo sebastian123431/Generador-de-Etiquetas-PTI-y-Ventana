@@ -1,0 +1,29 @@
+{% for nombre, etiqueta in campos %}
+  <div class="col-6 col-xl-4">
+    {% if nombre == 'fecha_agricola' %}
+      <div class="d-flex justify-content-between align-items-baseline mb-1">
+        <label class="form-label small fw-semibold mb-0" for="prevVentanaFecha">{{ etiqueta }}</label>
+        <span class="text-muted" style="font-size: 0.72rem;">4 Dígitos</span>
+      </div>
+      <input type="text" id="prevVentanaFecha" name="fecha_agricola" class="form-control form-control-sm"
+             inputmode="numeric" minlength="4" maxlength="4" placeholder="Ej. 0101" required>
+    {% elif nombre == 'linea' %}
+      <div class="d-flex justify-content-between align-items-baseline mb-1">
+        <label class="form-label small fw-semibold mb-0" for="prevVentanaLinea">{{ etiqueta }}</label>
+        <span class="text-muted" style="font-size: 0.72rem;">2 Alfanumérico</span>
+      </div>
+      <input type="text" id="prevVentanaLinea" name="linea" class="form-control form-control-sm" minlength="2" maxlength="2" placeholder="Ej. 01" required>
+    {% elif nombre == 'lote_txt' %}
+      <div class="d-flex justify-content-between align-items-baseline mb-1">
+        <label class="form-label small fw-semibold mb-0" for="prevVentanaLoteTxt">{{ etiqueta }}</label>
+      </div>
+      <input type="text" id="prevVentanaLoteTxt" name="lote_txt" class="form-control form-control-sm" maxlength="50" placeholder="Ej. 1001">
+    {% else %}
+      <label class="form-label small fw-semibold mb-1" for="preview-ventana-{{ nombre }}">{{ etiqueta }}</label>
+      <select id="preview-ventana-{{ nombre }}" name="{{ nombre }}" class="form-select form-select-sm">
+        <option value="">—</option>
+      </select>
+    {% endif %}
+  </div>
+{% endfor %}
+<div class="col-6 col-xl-4 d-none d-xl-block" aria-hidden="true"></div>
