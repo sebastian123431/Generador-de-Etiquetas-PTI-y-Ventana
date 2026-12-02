@@ -20,8 +20,8 @@ namespace WindowsFormsApplication1.Data
     public class HttpSyncClient
     {
         public const string EsquemaDjango = "http";
-        public const string ServidorDjango = "192.168.1.167";
-        public const string PuertoDjango = "8001";
+        public const string ServidorDjango = "192.168.3.30";
+        public const string PuertoDjango = "8000";
         private const string UrlLan = EsquemaDjango + "://" + ServidorDjango + ":" + PuertoDjango;
         private const string UrlPublicaRespaldo = "http://200.54.219.18:8000";
 
@@ -215,7 +215,7 @@ namespace WindowsFormsApplication1.Data
                 {
                     try
                     {
-                        var limite = TimeSpan.FromSeconds(ruta == _baseUrl ? 2.5 : 4);
+                        var limite = TimeSpan.FromSeconds(ruta == _baseUrl ? 5 : 4);
                         var prueba = await EnviarPorRutaAsync(ruta, HttpMethod.Get, "/api/", null, limite, token)
                             .ConfigureAwait(false);
                         prueba.EnsureSuccessStatusCode();
@@ -371,7 +371,11 @@ namespace WindowsFormsApplication1.Data
                         if (UsaCifradoHmac)
                         {
                             if (!isEncrypted)
+                            {
+                                if (!response.IsSuccessStatusCode)
+                                    throw new HttpRequestException($"Error HTTP {(int)response.StatusCode} ({response.StatusCode}) del servidor sin cifrado en modo HMAC.");
                                 throw new InvalidOperationException("El servidor devolvió una respuesta sin cifrado en modo HMAC.");
+                            }
                             rawBody = CryptoSyncHelper.DecryptPayload(_cryptoKeyBytes, rawBody, reqNonce, (int)response.StatusCode);
                             mediaType = "application/json";
                         }
